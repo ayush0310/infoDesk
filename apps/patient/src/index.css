@@ -1,1 +1,46 @@
 @import 'tailwindcss';
+
+/* Brand colours are overridden at runtime from the hospital config (lib/config.tsx). */
+@theme {
+  --color-brand: #0b5cad;
+  --color-on-brand: #ffffff;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+/* 18px base text for low-literacy readers on small screens; rem-based sizes scale with it. */
+html {
+  font-size: 112.5%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Pictogram rendered as a mask so it uses currentColor (see components/Pictogram.tsx). */
+  .picto {
+    display: inline-block;
+    flex-shrink: 0;
+    background-color: currentColor;
+    -webkit-mask: var(--picto) center / contain no-repeat;
+    mask: var(--picto) center / contain no-repeat;
+  }
+
+  .btn-primary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-lg font-bold text-on-brand active:opacity-90;
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-bold text-slate-900 active:bg-slate-100;
+  }
+
+  .btn-icon {
+    @apply inline-flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 bg-white text-slate-900 active:bg-slate-100;
+  }
+}

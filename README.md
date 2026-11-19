@@ -13,7 +13,7 @@ doctors are available today.
 
 Currently seeded hospital: **Sadar Hospital, Ramgarh** (see [Seed data](#seed-data)).
 
-> **Status:** Phase 1 of 6 (foundation). See [Roadmap](#roadmap).
+> **Status:** Phase 2 of 6 (patient home, doctors, facilities, help desk). See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -24,14 +24,14 @@ browser ──► nginx (:80)
               └── /*                ──► patient  React PWA for patients (apps/patient)
 ```
 
-| Folder            | What                                                                      |
-| ----------------- | ------------------------------------------------------------------------- |
-| `apps/api`        | Express 5 API, Prisma 7 schema/migrations, seed script                    |
-| `apps/patient`    | Patient PWA (React, Vite, Tailwind)                                       |
-| `apps/admin`      | Admin app (React, Vite, Tailwind), served under `/admin`                  |
-| `packages/shared` | Types, Zod schemas, pictogram keys, availability logic used by all apps   |
-| `infra/`          | Dockerfiles and nginx configs                                             |
-| `docs/`           | Guides for content editors and floor-plan preparation (coming in phase 6) |
+| Folder            | What                                                                       |
+| ----------------- | -------------------------------------------------------------------------- |
+| `apps/api`        | Express 5 API, Prisma 7 schema/migrations, seed script                     |
+| `apps/patient`    | Patient PWA (React, Vite, Tailwind)                                        |
+| `apps/admin`      | Admin app (React, Vite, Tailwind), served under `/admin`                   |
+| `packages/shared` | Types, Zod schemas, pictogram mapping, availability logic used by all apps |
+| `infra/`          | Dockerfiles and nginx configs                                              |
+| `docs/`           | Guides for content editors and floor-plan preparation (coming in phase 6)  |
 
 Key design decisions:
 
@@ -46,6 +46,9 @@ Key design decisions:
   hospital's timezone (default `Asia/Kolkata`). See `packages/shared/src/availability.ts`.
 - **Map pins are optional** (`Location.x/y` nullable) so rooms can be entered before floor plans exist.
 - Public API responses carry weak ETags + `Cache-Control` so repeat visits cost almost no data.
+- **Pictograms** come from one mapping file, `packages/shared/src/pictograms.ts` (Health Icons,
+  CC0, plus a few Material Symbols, Apache-2.0). `npm run pictograms` copies each icon to
+  `apps/*/public/pictograms/<key>.svg`, the same files you can print for door signage.
 
 ## Quick start (Docker — one command)
 
@@ -74,7 +77,9 @@ npm run db:seed -- --sample-doctors   # seed hospital + placeholder doctors (dev
 npm run dev                       # api :3001, patient :5173, admin :5174
 ```
 
-The Vite dev servers proxy `/api` and `/media` to the API.
+The Vite dev servers proxy `/api` and `/media` to the API. `npm run dev` and Docker share the
+same local database, so sample doctors seeded for development also show up at http://localhost.
+Remove them with `npm run db:seed -- --reset`.
 
 ### Scripts
 
@@ -90,6 +95,7 @@ The Vite dev servers proxy `/api` and `/media` to the API.
 | `npm run db:migrate`       | Create a new migration after editing `schema.prisma` (dev) |
 | `npm run db:deploy`        | Apply migrations                                           |
 | `npm run db:seed`          | Seed the hospital if missing (`-- --reset` to recreate it) |
+| `npm run pictograms`       | Regenerate pictogram SVGs after editing the mapping        |
 
 ### Tests
 
@@ -98,6 +104,22 @@ npm test                                         # unit tests
 docker compose --profile test up -d postgres-test   # throwaway DB on localhost:5433
 npm run test:integration
 ```
+
+## Public API
+
+All endpoints are read-only, scoped to `HOSPITAL_SLUG`, and return only patient-visible rooms.
+Response types live in `packages/shared/src/api-types.ts`.
+
+| Endpoint                                                | Returns                                            |
+| ------------------------------------------------------- | -------------------------------------------------- |
+| `GET /api/health`                                       | `{ status: "ok" }` when the database is reachable  |
+| `GET /api/config`                                       | Hospital name, branding, phone numbers, UI strings |
+| `GET /api/doctors?availableToday=true&department=<key>` | Doctors with today's status and weekly schedule    |
+| `GET /api/departments`                                  | Departments with their OPD room                    |
+| `GET /api/facilities`                                   | Facilities by category with their room             |
+| `GET /api/locations?floorId=&type=`                     | Public rooms/places                                |
+| `GET /api/floors`                                       | Floors (with plan image once uploaded)             |
+| `GET /api/notices`                                      | Active notices inside their date window            |
 
 ## Environment variables
 
@@ -135,7 +157,7 @@ docker compose exec -T postgres pg_restore -U infodesk -d infodesk --clean < bac
 ## Roadmap
 
 1. ✅ Monorepo, Docker, DB schema, seed, config loading
-2. Public API + patient app: home, doctors, facilities, notices
+2. ✅ Public API + patient app: home, doctors, facilities, notices
 3. Journey engine + journey player
 4. Maps: floors, pins, routes, "You are here" QR deep links
 5. Admin app: auth, CRUD, flow editor, map editor, QR generator, audit log

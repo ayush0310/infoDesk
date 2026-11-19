@@ -1,9 +1,14 @@
+import { config as loadDotenv } from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 /** apps/api/src (or apps/api/dist) → repo root */
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+// Local development reads the repo-root .env if present. Real environment variables (Docker,
+// tests) always win; a missing file is fine.
+loadDotenv({ path: path.join(repoRoot, '.env'), quiet: true });
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

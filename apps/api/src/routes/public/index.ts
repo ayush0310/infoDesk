@@ -1,8 +1,24 @@
+import { locationTypeSchema } from '@infodesk/shared';
 import { Router } from 'express';
+import { z } from 'zod';
+import { now } from '../../clock.js';
 import { prisma } from '../../db.js';
 import { publicCache } from '../../middleware/cache.js';
+import { listDoctors } from '../../services/doctors.js';
+import {
+  toDepartmentDto,
+  toFacilityDto,
+  toFloorDto,
+  toLocationDto,
+  toNoticeDto,
+  withFloor,
+} from '../../services/dto.js';
 import { getHospital, toPublicConfig } from '../../services/hospital.js';
 
+/**
+ * Public, read-only endpoints. Everything is scoped to the configured hospital and only
+ * patient-visible (isPublic) locations are returned.
+ */
 export const publicRouter = Router();
 
 publicRouter.get('/health', async (_req, res) => {
@@ -16,5 +32,88 @@ publicRouter.get('/health', async (_req, res) => {
 });
 
 publicRouter.get('/config', publicCache(), async (_req, res) => {
-  res.json(toPublicConfig(await getHospital()));
+  res.json(toPublicConfig(await getHospital(), now()));
+});
+
+publicRouter.get('/floors', publicCache(), async (_req, res) => {
+  const { id: hospitalId } = await getHospital();
+  const floors = await prisma.floor.findMany({ where: { hospitalId }, orderBy: { level: 'asc' } });
+  res.json(floors.map(toFloorDto));
+});
+
+const locationQuery = z.object({
+  floorId: z.string().optional(),
+  type: locationTypeSchema.optional(),
+});
+
+publicRouter.get('/locations', publicCache(), async (req, res) => {
+  const q = locationQuery.parse(req.query);
+  const { id: hospitalId } = await getHospital();
+  const rows = await prisma.location.findMany({
+    where: {
+      hospitalId,
+      isPublic: true,
+      ...(q.floorId ? { floorId: q.floorId } : {}),
+      ...(q.type ? { type: q.type } : {}),
+    },
+    include: withFloor,
+    orderBy: [{ floor: { level: 'asc' } }, { createdAt: 'asc' }],
+  });
+  res.json(rows.map(toLocationDto));
+});
+
+publicRouter.get('/departments', publicCache(), async (_req, res) => {
+  const { id: hospitalId } = await getHospital();
+  const rows = await prisma.department.findMany({
+    where: { hospitalId },
+    include: { location: { include: withFloor } },
+    orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+  });
+  res.json(rows.map(toDepartmentDto));
+});
+
+publicRouter.get('/facilities', publicCache(), async (_req, res) => {
+  const { id: hospitalId } = await getHospital();
+  const rows = await prisma.facility.findMany({
+    where: { hospitalId },
+    include: { location: { include: withFloor } },
+    orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+  });
+  res.json(rows.map(toFacilityDto));
+});
+
+publicRouter.get('/notices', publicCache(), async (_req, res) => {
+  const { id: hospitalId } = await getHospital();
+  const t = now();
+  const rows = await prisma.notice.findMany({
+    where: {
+      hospitalId,
+      active: true,
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: t } }] },
+        { OR: [{ endsAt: null }, { endsAt: { gte: t } }] },
+      ],
+    },
+    orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+  });
+  res.json(rows.map(toNoticeDto));
+});
+
+const doctorQuery = z.object({
+  availableToday: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  department: z.string().optional(),
+});
+
+publicRouter.get('/doctors', publicCache(), async (req, res) => {
+  const q = doctorQuery.parse(req.query);
+  const hospital = await getHospital();
+  res.json(
+    await listDoctors(hospital, {
+      availableToday: q.availableToday,
+      ...(q.department ? { departmentKey: q.department } : {}),
+    }),
+  );
 });

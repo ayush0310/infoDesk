@@ -1,4 +1,9 @@
-import { zonedToday, type LocalizedText } from '@infodesk/shared';
+import {
+  zonedToday,
+  type ContactNumber,
+  type LocalizedText,
+  type PublicConfig,
+} from '@infodesk/shared';
 import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { HttpError } from '../errors.js';
@@ -36,18 +41,18 @@ export function invalidateHospitalCache(): void {
 }
 
 /** Public (patient-facing) view of the hospital configuration. */
-export function toPublicConfig(h: Hospital, now = new Date()) {
+export function toPublicConfig(h: Hospital, now = new Date()): PublicConfig {
   return {
     slug: h.slug,
     name: h.name as LocalizedText,
     logoUrl: mediaUrl(h.logo),
     primaryColor: h.primaryColor,
-    contactNumbers: h.contactNumbers as { label: LocalizedText; number: string }[],
+    contactNumbers: h.contactNumbers as unknown as ContactNumber[],
     emergencyNumber: h.emergencyNumber,
     address: h.address as LocalizedText,
     mapsUrl: h.mapsUrl,
-    opdTimings: h.opdTimings as LocalizedText,
-    visitingHours: h.visitingHours as LocalizedText,
+    opdTimings: (h.opdTimings ?? null) as LocalizedText | null,
+    visitingHours: (h.visitingHours ?? null) as LocalizedText | null,
     timezone: h.timezone,
     defaultLang: h.defaultLang,
     enabledModules: h.enabledModules as Record<string, boolean>,
@@ -57,5 +62,3 @@ export function toPublicConfig(h: Hospital, now = new Date()) {
     today: (({ date, weekday }) => ({ date, weekday }))(zonedToday(now, h.timezone)),
   };
 }
-
-export type PublicConfig = ReturnType<typeof toPublicConfig>;

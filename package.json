@@ -25,15 +25,19 @@
     "test:integration": "npm run test:integration -w @infodesk/api",
     "db:migrate": "npm run db:migrate -w @infodesk/api",
     "db:deploy": "npm run db:deploy -w @infodesk/api",
-    "db:seed": "npm run db:seed -w @infodesk/api",
-    "db:reset": "npm run db:reset -w @infodesk/api"
+    "db:seed": "npm run db:seed -w @infodesk/api --",
+    "db:reset": "npm run db:reset -w @infodesk/api",
+    "pictograms": "node scripts/build-pictograms.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@material-symbols/svg-400": "^0.49.0",
+    "@playwright/test": "^1.65.1",
     "concurrently": "^10.0.7",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
+    "healthicons": "^3.1.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0"

@@ -1,35 +1,57 @@
-import { t, type LocalizedText } from '@infodesk/shared';
-import { useEffect, useState } from 'react';
+import { DEFAULT_UI_STRINGS, type PublicConfig } from '@infodesk/shared';
+import { BrowserRouter, Route, Routes } from 'react-router';
+import { Layout } from './components/Layout';
+import { useApi } from './lib/api';
+import { ConfigProvider } from './lib/config';
+import { DoctorDetail } from './pages/DoctorDetail';
+import { Doctors } from './pages/Doctors';
+import { Facilities, FacilityCategory, FacilityDetail } from './pages/Facilities';
+import { HelpDesk } from './pages/HelpDesk';
+import { Home } from './pages/Home';
+import { ComingSoon, NotFound } from './pages/Placeholder';
 
-interface Config {
-  name: LocalizedText;
-  emergencyNumber: string;
-}
-
-/** Phase 1 placeholder: proves config loading end-to-end. Replaced by the real app in phase 2. */
 export default function App() {
-  const [config, setConfig] = useState<Config | null>(null);
-  const [error, setError] = useState(false);
+  const config = useApi<PublicConfig>('/api/config');
 
-  useEffect(() => {
-    fetch('/api/config')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(setConfig)
-      .catch(() => setError(true));
-  }, []);
+  if (!config.data) {
+    // Before the hospital config is known we can't brand the page; keep it minimal.
+    return (
+      <main className="mx-auto max-w-xl p-6 text-center">
+        {config.error ? (
+          <>
+            <p role="alert">{DEFAULT_UI_STRINGS['app.loadError']}</p>
+            <button type="button" onClick={config.reload} className="btn-primary mt-4">
+              {DEFAULT_UI_STRINGS['app.retry']}
+            </button>
+          </>
+        ) : (
+          <p role="status">{DEFAULT_UI_STRINGS['app.loading']}</p>
+        )}
+      </main>
+    );
+  }
 
   return (
-    <main className="mx-auto max-w-md p-4 text-lg">
-      <h1 className="text-2xl font-bold">{config ? t(config.name) : 'Hospital Info Desk'}</h1>
-      {error && <p className="mt-4 text-red-700">Server se jaankari nahi mili.</p>}
-      {config && (
-        <a
-          className="mt-4 inline-block rounded-lg bg-red-700 px-4 py-3 font-bold text-white"
-          href={`tel:${config.emergencyNumber}`}
-        >
-          Emergency: {config.emergencyNumber}
-        </a>
-      )}
-    </main>
+    <ConfigProvider config={config.data}>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Home />} />
+            <Route path="doctors" element={<Doctors />} />
+            <Route path="doctors/:id" element={<DoctorDetail />} />
+            <Route path="facilities" element={<Facilities />} />
+            <Route path="facilities/:category" element={<FacilityCategory />} />
+            <Route path="facility/:id" element={<FacilityDetail />} />
+            <Route path="help" element={<HelpDesk />} />
+            <Route
+              path="journey/*"
+              element={<ComingSoon title="home.journey" pictogram="registration" />}
+            />
+            <Route path="map" element={<ComingSoon title="home.map" pictogram="map" />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ConfigProvider>
   );
 }
