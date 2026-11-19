@@ -9,6 +9,7 @@ import {
   toDepartmentDto,
   toFacilityDto,
   toFloorDto,
+  toFlowDto,
   toLocationDto,
   toNoticeDto,
   withFloor,
@@ -116,4 +117,20 @@ publicRouter.get('/doctors', publicCache(), async (req, res) => {
       ...(q.department ? { departmentKey: q.department } : {}),
     }),
   );
+});
+
+/** All journeys and modules in one response, so the journey works offline after one load. */
+publicRouter.get('/flows', publicCache(), async (_req, res) => {
+  const { id: hospitalId } = await getHospital();
+  const flows = await prisma.journeyFlow.findMany({
+    where: { hospitalId },
+    include: {
+      startNode: true,
+      nodes: { include: { location: { include: withFloor } } },
+      edges: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  const flowKeyById = new Map(flows.map((f) => [f.id, f.key]));
+  res.json(flows.map((f) => toFlowDto(f, flowKeyById)));
 });

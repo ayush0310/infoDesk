@@ -114,3 +114,39 @@ export interface PublicConfig {
   supportedApps: { scanShare: string[]; phr: string[] };
   today: { date: string; weekday: number };
 }
+
+export interface FlowNodeDto {
+  key: string;
+  type: 'question' | 'step' | 'module_ref' | 'end';
+  title: LocalizedText;
+  body: LocalizedText | null;
+  pictogram: string | null;
+  location: LocationDto | null;
+  routeId: string | null;
+  photoUrl: string | null;
+  /** Audio URL per language. */
+  audio: LocalizedText | null;
+  links: { label: LocalizedText; url: string }[];
+  /** For module_ref nodes: key of the module flow. */
+  moduleKey: string | null;
+}
+
+export interface FlowEdgeDto {
+  /** Node keys within the same flow. */
+  from: string;
+  to: string;
+  label: LocalizedText | null;
+  pictogram: string | null;
+  tone: 'yes' | 'no' | 'neutral';
+}
+
+export interface FlowDto {
+  key: string;
+  kind: 'journey' | 'module';
+  name: LocalizedText;
+  description: LocalizedText | null;
+  isDefault: boolean;
+  startKey: string;
+  nodes: FlowNodeDto[];
+  edges: FlowEdgeDto[];
+}

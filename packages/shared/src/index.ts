@@ -6,3 +6,4 @@ export * from './format.js';
 export * from './ui-strings.js';
 export * from './schemas.js';
 export type * from './api-types.js';
+export * from './journey.js';

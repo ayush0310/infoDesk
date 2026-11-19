@@ -44,6 +44,13 @@ export const DEFAULT_UI_STRINGS = {
   'helpDesk.address': 'Pata',
   'helpDesk.directions': 'Google Maps pe raasta',
   'helpDesk.askStaff': 'Koi bhi sawaal ho to hospital staff se poochhein.',
+  'journey.step': 'Step',
+  'journey.next': 'Aage badhein',
+  'journey.restart': 'Shuru se karein',
+  'journey.listen': 'Sunein',
+  'journey.stopListening': 'Rokein',
+  'journey.whereToGo': 'Kahan jaana hai',
+  'journey.needHelp': 'Madad chahiye',
 } as const;
 
 export type UiStringKey = keyof typeof DEFAULT_UI_STRINGS;

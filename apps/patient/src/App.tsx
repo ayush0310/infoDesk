@@ -8,6 +8,7 @@ import { Doctors } from './pages/Doctors';
 import { Facilities, FacilityCategory, FacilityDetail } from './pages/Facilities';
 import { HelpDesk } from './pages/HelpDesk';
 import { Home } from './pages/Home';
+import { Journey } from './pages/Journey';
 import { ComingSoon, NotFound } from './pages/Placeholder';
 
 export default function App() {
@@ -43,10 +44,8 @@ export default function App() {
             <Route path="facilities/:category" element={<FacilityCategory />} />
             <Route path="facility/:id" element={<FacilityDetail />} />
             <Route path="help" element={<HelpDesk />} />
-            <Route
-              path="journey/*"
-              element={<ComingSoon title="home.journey" pictogram="registration" />}
-            />
+            <Route path="journey" element={<Journey />} />
+            <Route path="journey/:flowKey/:nodeKey" element={<Journey />} />
             <Route path="map" element={<ComingSoon title="home.map" pictogram="map" />} />
             <Route path="*" element={<NotFound />} />
           </Route>

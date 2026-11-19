@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const next = (page: Page) => page.getByRole('button', { name: 'Aage badhein' }).click();
+const answer = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true }).click();
+const title = (page: Page) => page.getByRole('heading', { level: 1 });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+});
+
+test('new patient goes through the whole journey', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: /Naya marij/ }).click();
+
+  await expect(title(page)).toHaveText('Kya aapke paas ABHA hai?');
+  await expect(page.getByText('Step 1 / 11')).toBeVisible();
+
+  // No ABHA → ABHA module → help desk route
+  await answer(page, 'Nahi');
+  await expect(title(page)).toHaveText('ABHA kaise banayein?');
+  await answer(page, 'ABHA help desk jaayein');
+  await expect(title(page)).toHaveText('ABHA help desk jaayein');
+  await next(page);
+
+  // Scan & Share module (app name comes from hospital settings)
+  await expect(title(page)).toHaveText('Aarogya Setu app kholein');
+  await next(page);
+  await next(page);
+  await next(page);
+  await expect(title(page)).toHaveText('Token number dekhein');
+  await next(page);
+
+  await expect(title(page)).toHaveText('Registration counter pe jaayein');
+  await expect(page.getByText('Kamra 1 · Ground floor (G)')).toBeVisible();
+  await next(page);
+  await expect(title(page)).toHaveText('Vitals jaanch karayein');
+  await next(page);
+  await expect(title(page)).toHaveText('Doctor se milein');
+  await next(page);
+
+  // Tests prescribed → Payment module (cash) → X-ray
+  await expect(title(page)).toHaveText('Kya doctor ne test likha hai?');
+  await answer(page, 'Haan');
+  await expect(title(page)).toHaveText('Test ka paisa kaise denge?');
+  await answer(page, 'Cash');
+  await expect(title(page)).toHaveText('Billing counter pe cash dein');
+  await next(page);
+  await expect(title(page)).toHaveText('Kaunsa test likha hai?');
+  await answer(page, 'X-ray');
+  await expect(page.getByText('Kamra 40 · Ground floor (G)')).toBeVisible();
+  await next(page);
+
+  // Medicines → pharmacy → done
+  await expect(title(page)).toHaveText('Kya doctor ne dawai likhi hai?');
+  await answer(page, 'Haan');
+  await expect(title(page)).toHaveText('Dawai counter pe jaayein');
+  await next(page);
+  await expect(title(page)).toHaveText('Aapka kaam ho gaya');
+  await expect(page.getByRole('link', { name: /Help desk/ })).toBeVisible();
+});
+
+test('Back goes to the previous screen and reload resumes', async ({ page }) => {
+  await page.goto('/journey');
+  await answer(page, 'Haan');
+  await expect(title(page)).toHaveText('Aarogya Setu app kholein');
+  await expect(page).toHaveURL(/\/journey\/scan-share\/open-app$/);
+
+  await page.getByRole('button', { name: 'Peeche' }).click();
+  await expect(title(page)).toHaveText('Kya aapke paas ABHA hai?');
+
+  await answer(page, 'Haan');
+  await next(page);
+  await page.reload();
+  await expect(title(page)).toHaveText('Scan & Share QR scan karein');
+  await page.getByRole('button', { name: 'Peeche' }).click();
+  await expect(title(page)).toHaveText('Aarogya Setu app kholein');
+});
+
+test('a counter QR code opens the journey mid-way', async ({ page }) => {
+  await page.goto('/journey/new-patient/tests');
+  await expect(title(page)).toHaveText('Kya doctor ne test likha hai?');
+  await answer(page, 'Nahi');
+  await expect(title(page)).toHaveText('Kya doctor ne dawai likhi hai?');
+});

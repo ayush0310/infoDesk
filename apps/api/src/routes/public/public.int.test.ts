@@ -1,4 +1,4 @@
-import type { DoctorsResponse, FacilityDto, LocationDto } from '@infodesk/shared';
+import type { DoctorsResponse, FacilityDto, FlowDto, LocationDto } from '@infodesk/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
@@ -182,6 +182,31 @@ describe('public API (integration)', () => {
       } finally {
         await prisma.notice.deleteMany({ where: { id: { in: created.map((n) => n.id) } } });
       }
+    });
+  });
+
+  describe('GET /api/flows', () => {
+    it('returns the journey and modules with keys instead of ids', async () => {
+      const res = await request(app).get('/api/flows');
+      expect(res.status).toBe(200);
+      const flows = res.body as FlowDto[];
+      expect(flows.map((f) => f.key).sort()).toEqual([
+        'abha-creation',
+        'new-patient',
+        'payment',
+        'scan-share',
+      ]);
+      const journey = flows.find((f) => f.isDefault)!;
+      expect(journey.key).toBe('new-patient');
+      expect(journey.startKey).toBe('has-abha');
+      const abha = journey.nodes.find((n) => n.key === 'abha')!;
+      expect(abha.type).toBe('module_ref');
+      expect(abha.moduleKey).toBe('abha-creation');
+      expect(journey.edges).toContainEqual(
+        expect.objectContaining({ from: 'has-abha', to: 'abha', tone: 'no' }),
+      );
+      const pharmacy = journey.nodes.find((n) => n.key === 'pharmacy')!;
+      expect(pharmacy.location?.roomNumber).toBe('22');
     });
   });
 

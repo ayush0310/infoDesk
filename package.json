@@ -27,7 +27,8 @@
     "db:deploy": "npm run db:deploy -w @infodesk/api",
     "db:seed": "npm run db:seed -w @infodesk/api --",
     "db:reset": "npm run db:reset -w @infodesk/api",
-    "pictograms": "node scripts/build-pictograms.mjs"
+    "pictograms": "node scripts/build-pictograms.mjs",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

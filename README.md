@@ -13,7 +13,7 @@ doctors are available today.
 
 Currently seeded hospital: **Sadar Hospital, Ramgarh** (see [Seed data](#seed-data)).
 
-> **Status:** Phase 2 of 6 (patient home, doctors, facilities, help desk). See [Roadmap](#roadmap).
+> **Status:** Phase 3 of 6 (journey player done; maps next). See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -39,7 +39,10 @@ Key design decisions:
   `t(text, lang)` from `@infodesk/shared` falls back to `hi-Latn`.
 - **Journeys and reusable modules** (ABHA creation, Scan & Share, Payment) share one table
   (`JourneyFlow.kind`) and one node/edge structure. A `module_ref` node runs a module, then
-  continues along its single outgoing edge.
+  continues along its single outgoing edge. The engine is `packages/shared/src/journey.ts`.
+- **Journey URLs** are `/journey/<flow>/<node>`, so a QR code at a counter can open the journey
+  mid-way (e.g. `/journey/new-patient/tests` at the doctor's door). Progress is saved in the
+  browser, so reopening the site resumes.
 - **Media columns store keys** (`hospitals/<slug>/floors/g.svg`), never URLs — the storage driver
   (local disk or S3/R2) turns keys into URLs.
 - **"Available today"** = active + scheduled on today's weekday + not on leave, computed in the
@@ -86,19 +89,20 @@ volume. After seeding from the host, copy files into Docker with
 
 ### Scripts
 
-| Command                    | What it does                                               |
-| -------------------------- | ---------------------------------------------------------- |
-| `npm run dev`              | API + patient + admin with hot reload                      |
-| `npm run build`            | Production build of all workspaces                         |
-| `npm run lint`             | ESLint                                                     |
-| `npm run typecheck`        | Strict TypeScript across workspaces                        |
-| `npm run format`           | Prettier                                                   |
-| `npm test`                 | Unit tests (no database needed)                            |
-| `npm run test:integration` | API integration tests (needs the test database, see below) |
-| `npm run db:migrate`       | Create a new migration after editing `schema.prisma` (dev) |
-| `npm run db:deploy`        | Apply migrations                                           |
-| `npm run db:seed`          | Seed the hospital if missing (`-- --reset` to recreate it) |
-| `npm run pictograms`       | Regenerate pictogram SVGs after editing the mapping        |
+| Command                    | What it does                                                   |
+| -------------------------- | -------------------------------------------------------------- |
+| `npm run dev`              | API + patient + admin with hot reload                          |
+| `npm run build`            | Production build of all workspaces                             |
+| `npm run lint`             | ESLint                                                         |
+| `npm run typecheck`        | Strict TypeScript across workspaces                            |
+| `npm run format`           | Prettier                                                       |
+| `npm test`                 | Unit tests (no database needed)                                |
+| `npm run test:integration` | API integration tests (needs the test database, see below)     |
+| `npm run e2e`              | Playwright smoke test on a 360px phone (needs the app running) |
+| `npm run db:migrate`       | Create a new migration after editing `schema.prisma` (dev)     |
+| `npm run db:deploy`        | Apply migrations                                               |
+| `npm run db:seed`          | Seed the hospital if missing (`-- --reset` to recreate it)     |
+| `npm run pictograms`       | Regenerate pictogram SVGs after editing the mapping            |
 
 ### Tests
 
@@ -123,6 +127,7 @@ Response types live in `packages/shared/src/api-types.ts`.
 | `GET /api/locations?floorId=&type=`                     | Public rooms/places                                |
 | `GET /api/floors`                                       | Floors (with plan image once uploaded)             |
 | `GET /api/notices`                                      | Active notices inside their date window            |
+| `GET /api/flows`                                        | Journey + modules (nodes and edges by key)         |
 
 ## Environment variables
 
@@ -161,7 +166,7 @@ docker compose exec -T postgres pg_restore -U infodesk -d infodesk --clean < bac
 
 1. ✅ Monorepo, Docker, DB schema, seed, config loading
 2. ✅ Public API + patient app: home, doctors, facilities, notices
-3. Journey engine + journey player
+3. ✅ Journey engine + journey player
 4. Maps: floors, pins, routes, "You are here" QR deep links
 5. Admin app: auth, CRUD, flow editor, map editor, QR generator, audit log
 6. PWA/offline, performance and accessibility pass, docs, CI

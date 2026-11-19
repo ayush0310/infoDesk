@@ -7,6 +7,11 @@ import {
   FACILITY_CATEGORY_KEYS,
   LOCATION_TYPES,
   NODE_TYPES,
+  advance,
+  remainingSteps,
+  startPosition,
+  type Graph,
+  type Position,
 } from '@infodesk/shared';
 import { describe, expect, it } from 'vitest';
 import { AdminRole, EdgeTone, LocationType, NodeType } from '../generated/prisma/enums.js';
@@ -155,5 +160,39 @@ describe('flows', () => {
       for (const n of f.nodes) if (n.module) expect(seen.has(n.module), n.module).toBe(true);
       seen.add(f.key);
     }
+  });
+});
+
+describe('seeded journey through the engine', () => {
+  const graphs: Graph[] = FLOWS.map((f) => ({
+    key: f.key,
+    startKey: f.start,
+    nodes: f.nodes.map((n) => ({ key: n.key, type: n.type, moduleKey: n.module ?? null })),
+    edges: f.edges,
+  }));
+
+  it('every combination of answers reaches "Aapka kaam ho gaya"', () => {
+    const finishes: string[] = [];
+    const walk = (p: Position, depth: number) => {
+      expect(depth, 'journey too long or looping').toBeLessThan(50);
+      const top = p[p.length - 1]!;
+      const flow = graphs.find((g) => g.key === top.flow)!;
+      const node = flow.nodes.find((n) => n.key === top.node)!;
+      if (node.type === 'end') {
+        expect(p).toHaveLength(1);
+        finishes.push(top.node);
+        return;
+      }
+      for (const e of flow.edges.filter((x) => x.from === top.node))
+        walk(advance(graphs, p, e.to), depth + 1);
+    };
+    walk(startPosition(graphs, 'new-patient'), 0);
+    expect(new Set(finishes)).toEqual(new Set(['finish']));
+    expect(finishes.length).toBeGreaterThan(20); // many distinct paths
+  });
+
+  it('shows a sensible minimum step count from the start', () => {
+    // has-abha → (Scan & Share: 4) → registration → vitals → doctor → tests → medicine → finish
+    expect(remainingSteps(graphs, startPosition(graphs, 'new-patient'))).toBe(11);
   });
 });

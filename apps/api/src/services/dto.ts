@@ -7,13 +7,23 @@ import type {
   DoctorSlotDto,
   FacilityDto,
   FloorDto,
+  FlowDto,
   FloorSummary,
   LocalizedText,
   LocationDto,
   LocationType,
   NoticeDto,
 } from '@infodesk/shared';
-import type { Department, Facility, Floor, Location, Notice } from '../generated/prisma/client.js';
+import type {
+  Department,
+  Facility,
+  Floor,
+  FlowEdge,
+  FlowNode,
+  JourneyFlow,
+  Location,
+  Notice,
+} from '../generated/prisma/client.js';
 import { mediaUrl } from '../storage/index.js';
 
 export type LocationWithFloor = Location & { floor: Floor };
@@ -94,5 +104,55 @@ export function toSlotDto(
     startTime: s.startTime,
     endTime: s.endTime,
     location: toLocationDto(s.location ?? fallback),
+  };
+}
+
+type FlowWithGraph = JourneyFlow & {
+  startNode: FlowNode | null;
+  nodes: (FlowNode & { location: LocationWithFloor | null })[];
+  edges: FlowEdge[];
+};
+
+/** A flow with node/edge references turned into node keys (see FlowDto). */
+export function toFlowDto(flow: FlowWithGraph, flowKeyById: Map<string, string>): FlowDto {
+  const nodeKey = new Map(flow.nodes.map((n) => [n.id, n.key]));
+  const sorted = <T extends { order: number }>(xs: T[]) =>
+    [...xs].sort((a, b) => a.order - b.order);
+  const audio = (v: unknown) =>
+    v
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, string>).map(([lang, key]) => [
+            lang,
+            mediaUrl(key) ?? '',
+          ]),
+        )
+      : null;
+  return {
+    key: flow.key,
+    kind: flow.kind,
+    name: text(flow.name),
+    description: optText(flow.description),
+    isDefault: flow.isDefault,
+    startKey: flow.startNode?.key ?? sorted(flow.nodes)[0]?.key ?? '',
+    nodes: sorted(flow.nodes).map((n) => ({
+      key: n.key,
+      type: n.type,
+      title: text(n.title),
+      body: optText(n.body),
+      pictogram: n.pictogram,
+      location: toLocationDto(n.location),
+      routeId: n.routeId,
+      photoUrl: mediaUrl(n.photo),
+      audio: audio(n.audio),
+      links: n.links as FlowDto['nodes'][number]['links'],
+      moduleKey: n.moduleFlowId ? (flowKeyById.get(n.moduleFlowId) ?? null) : null,
+    })),
+    edges: sorted(flow.edges).map((e) => ({
+      from: nodeKey.get(e.fromNodeId) ?? '',
+      to: nodeKey.get(e.toNodeId) ?? '',
+      label: optText(e.label),
+      pictogram: e.pictogram,
+      tone: e.tone,
+    })),
   };
 }
