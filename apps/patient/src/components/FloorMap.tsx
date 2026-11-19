@@ -50,6 +50,8 @@ export default function FloorMap({
       maxZoom: 1,
       zoomSnap: 0.25,
       attributionControl: false,
+      // No fade-in: the plan shows as soon as it has loaded (faster on slow phones).
+      fadeAnimation: false,
       maxBounds: bounds.pad(0.2),
     });
     L.imageOverlay(floor.mapImageUrl, bounds).addTo(map);

@@ -32,3 +32,7 @@ media/
 playwright-report/
 test-results/
 coverage/
+
+# Lighthouse CI output
+lighthouse-report/
+.lighthouseci/

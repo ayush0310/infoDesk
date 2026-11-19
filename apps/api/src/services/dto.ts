@@ -38,14 +38,19 @@ const text = (v: unknown) => v as LocalizedText;
 const optText = (v: unknown) => (v ?? null) as LocalizedText | null;
 
 export function toFloorSummary(f: Floor): FloorSummary {
-  return { id: f.id, level: f.level, label: text(f.label), shortLabel: f.shortLabel };
+  return {
+    id: f.id,
+    level: f.level,
+    label: text(f.label),
+    shortLabel: f.shortLabel,
+    mapImageUrl: mediaUrl(f.mapImage),
+  };
 }
 
 export function toFloorDto(f: Floor): FloorDto {
   return {
     ...toFloorSummary(f),
     buildingId: f.buildingId,
-    mapImageUrl: mediaUrl(f.mapImage),
     width: f.width,
     height: f.height,
   };

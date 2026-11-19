@@ -15,7 +15,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx --conditions=development src/seed/index.ts",
-    "db:reset": "prisma migrate reset --force"
+    "db:reset": "prisma migrate reset --force",
+    "hospital:new": "tsx --conditions=development src/seed/new-hospital.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1173.0",

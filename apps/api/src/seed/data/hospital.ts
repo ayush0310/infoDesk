@@ -15,7 +15,7 @@ export const HOSPITAL = {
    * Government of Jharkhand emblem, from apps/api/seed-assets. It contains the State Emblem of
    * India, whose use is restricted by law — confirm the hospital is authorised before go-live.
    */
-  logoFile: 'branding/jharkhand-emblem-256.webp',
+  logoFile: 'branding/jharkhand-emblem-128.webp',
   /** National ambulance number. Replace with the hospital's own emergency line if it has one. */
   emergencyNumber: '108',
   contactNumbers: [{ label: 'Ambulance', number: '108' }],

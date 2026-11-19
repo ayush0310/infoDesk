@@ -165,7 +165,7 @@ describe('public API (integration)', () => {
       const res = await request(app).get('/api/floors');
       expect(res.body.map((f: { shortLabel: string }) => f.shortLabel)).toEqual(['G', '1']);
       expect(res.body[0].mapImageUrl).toBe('/media/hospitals/sadar-ramgarh/floors/ground.webp');
-      expect(res.body[0].width).toBe(2400);
+      expect(res.body[0].width).toBe(2000);
       expect(res.body[1].mapImageUrl).toBeNull(); // first floor plan not provided yet
     });
   });

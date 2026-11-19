@@ -1,0 +1,12 @@
+# HTTPS override — see README → Deploying.
+#   DOMAIN=infodesk.example.org docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# Needs a Let's Encrypt certificate in /etc/letsencrypt/live/$DOMAIN (certbot on the host).
+services:
+  nginx:
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN, e.g. infodesk.example.org}
+    ports:
+      - '443:443'
+    volumes:
+      - ./infra/nginx/proxy-https.conf:/etc/nginx/templates/default.conf.template:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro

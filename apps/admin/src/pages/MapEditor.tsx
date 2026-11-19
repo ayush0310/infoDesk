@@ -181,7 +181,7 @@ export function MapEditor() {
         <aside className="space-y-4">
           <Label
             label="Floor plan image"
-            help="PNG/JPG/WebP, max 3000 px. See docs/floor-plans.md."
+            help="PNG/JPG/WebP; resized to 2000 px wide. See docs/floor-plans.md."
           >
             <MediaInput
               kind="floor"

@@ -8,7 +8,7 @@
  */
 import type { LocationType, PictogramKey } from '@infodesk/shared';
 
-export const GROUND_PLAN = { file: 'floors/ground.webp', width: 2400, height: 2222 };
+export const GROUND_PLAN = { file: 'floors/ground.webp', width: 2000, height: 1852 };
 
 /** Plan coordinates were measured on a 1996 × 1848 view of the image → percent. */
 const p = (x: number, y: number): [number, number] => [

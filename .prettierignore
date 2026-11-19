@@ -8,3 +8,5 @@ playwright-report
 test-results
 *.svg
 **/migrations/**/*.sql
+lighthouse-report
+.lighthouseci

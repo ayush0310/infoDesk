@@ -1,4 +1,5 @@
 # One command to run everything:  docker compose up --build
+# With HTTPS on a server:  docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
 # Then open http://localhost (patient app) and http://localhost/admin (admin).
 #
 # Values come from .env (copy .env.example); every variable has a safe local default.
@@ -87,7 +88,10 @@ services:
     image: nginx:stable-alpine
     restart: unless-stopped
     volumes:
-      - ./infra/nginx/proxy.conf:/etc/nginx/conf.d/default.conf:ro
+      # Templates are processed by the nginx image (fills in ${DOMAIN} for HTTPS).
+      - ./infra/nginx/proxy.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./infra/nginx/common.conf:/etc/nginx/common.conf:ro
+      - ./infra/certbot/www:/var/www/certbot:ro
     ports:
       - '${HTTP_PORT:-80}:80'
     depends_on:

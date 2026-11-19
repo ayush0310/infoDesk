@@ -11,11 +11,12 @@ export interface FloorSummary {
   level: number;
   label: LocalizedText;
   shortLabel: string;
+  /** Floor plan image (null until uploaded). */
+  mapImageUrl: string | null;
 }
 
 export interface FloorDto extends FloorSummary {
   buildingId: string;
-  mapImageUrl: string | null;
   width: number | null;
   height: number | null;
 }

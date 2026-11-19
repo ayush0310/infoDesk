@@ -32,7 +32,13 @@ describe('onColor', () => {
 });
 
 describe('places', () => {
-  const floor = { id: 'g', level: 0, label: { 'hi-Latn': 'G' }, shortLabel: 'G' };
+  const floor = {
+    id: 'g',
+    level: 0,
+    label: { 'hi-Latn': 'G' },
+    shortLabel: 'G',
+    mapImageUrl: null,
+  };
   const loc = (id: string, type: string, x: number | null = 10, floorId = 'g') =>
     ({ id, type, x, y: x, floor: { ...floor, id: floorId } }) as unknown as LocationDto;
   const locations = [

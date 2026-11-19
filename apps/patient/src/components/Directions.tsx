@@ -1,11 +1,12 @@
 import { type LocationDto } from '@infodesk/shared';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link } from 'react-router';
 import { useConfig } from '../lib/config';
 import { findRoute, floorBreadcrumb, getHereId, usePlaces } from '../lib/places';
 import { Pictogram } from './Pictogram';
 
-const FloorMap = lazy(() => import('./FloorMap'));
+const loadFloorMap = () => import('./FloorMap');
+const FloorMap = lazy(loadFloorMap);
 
 /**
  * How to get to `location`: floor breadcrumb, a small map with the drawn route (from "you are
@@ -15,6 +16,15 @@ const FloorMap = lazy(() => import('./FloorMap'));
 export function Directions({ location }: { location: LocationDto }) {
   const { t, ui } = useConfig();
   const { floors, locations, routes, ready } = usePlaces();
+  const planUrl = location.x !== null ? location.floor.mapImageUrl : null;
+
+  // Start downloading the map code and the floor plan right away, in parallel with the data.
+  useEffect(() => {
+    if (!planUrl) return;
+    void loadFloorMap();
+    new Image().src = planUrl;
+  }, [planUrl]);
+
   if (!ready || !floors || !locations || !routes) return null;
 
   const hereId = getHereId();

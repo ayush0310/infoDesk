@@ -380,7 +380,7 @@ const AUDIO_TYPES: Record<string, string> = {
 };
 
 /**
- * kind=image → resized WebP (max 1200 px); kind=floor → WebP floor plan (max 3000 px, returns
+ * kind=image → resized WebP (max 1200 px); kind=floor → WebP floor plan (max 2000 px, returns
  * width/height); kind=audio → mp3/m4a/aac/ogg stored as-is (max 5 MB).
  */
 adminRouter.post('/media', upload.single('file'), async (req, res) => {
@@ -401,7 +401,8 @@ adminRouter.post('/media', upload.single('file'), async (req, res) => {
     return;
   }
 
-  const max = kind === 'floor' ? 3000 : 1200;
+  // Floor plans: 2000 px keeps labels readable while staying small on slow mobile data.
+  const max = kind === 'floor' ? 2000 : 1200;
   let output: { data: Buffer; info: OutputInfo };
   try {
     output = await sharp(file.buffer)

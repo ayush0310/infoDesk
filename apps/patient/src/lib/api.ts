@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
  * app still shows the last known information when the phone loses its connection (`stale`).
  */
 const memory = new Map<string, unknown>();
+/** Requests started early by prefetch(), reused by the first useApi() for the same path. */
+const inflight = new Map<string, Promise<unknown>>();
 const STORAGE_PREFIX = 'infodesk:api:';
 
 function readStored<T>(path: string): T | undefined {
@@ -30,6 +32,20 @@ export async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<
   return (await res.json()) as T;
 }
 
+/**
+ * Start requests before React renders (main.tsx), so the page's data loads in parallel instead
+ * of one request after another.
+ */
+export function prefetch(paths: string[]): void {
+  for (const path of paths) {
+    if (!inflight.has(path))
+      inflight.set(
+        path,
+        fetchJson(path).catch(() => undefined),
+      );
+  }
+}
+
 export interface ApiState<T> {
   data: T | undefined;
   loading: boolean;
@@ -48,8 +64,12 @@ export function useApi<T>(path: string): ApiState<T> {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchJson<T>(path, ctrl.signal)
-      .then((data) => {
+    const early = attempt === 0 ? inflight.get(path) : undefined;
+    inflight.delete(path);
+    (early ?? fetchJson<T>(path, ctrl.signal))
+      .then((result) => {
+        if (result === undefined) throw new Error(`Failed to load ${path}`);
+        const data = result as T;
         memory.set(path, data);
         writeStored(path, data);
         setState({ data, loading: false, error: false, stale: false });

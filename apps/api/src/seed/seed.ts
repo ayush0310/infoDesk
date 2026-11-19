@@ -9,7 +9,7 @@ import {
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import type { Storage } from '../storage/index.js';
 import { hashPassword } from '../admin/auth.js';
 import { FLOWS } from './data/flows.js';
@@ -255,70 +255,7 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
         }
       }
 
-      // Flows: modules are listed first so module_ref nodes can point at them.
-      const flowIds = new Map<string, string>();
-      for (const f of FLOWS) {
-        const flow = await tx.journeyFlow.create({
-          data: {
-            hospitalId,
-            key: f.key,
-            kind: f.kind,
-            name: txt(f.name),
-            description: f.description ? txt(f.description) : undefined,
-            isDefault: f.isDefault ?? false,
-          },
-        });
-        flowIds.set(f.key, flow.id);
-
-        const nodeIds = new Map<string, string>();
-        for (const [i, n] of f.nodes.entries()) {
-          const moduleFlowId = n.module ? flowIds.get(n.module) : undefined;
-          if (n.module && !moduleFlowId)
-            throw new Error(`Module "${n.module}" must be seeded first`);
-          const node = await tx.flowNode.create({
-            data: {
-              hospitalId,
-              flowId: flow.id,
-              key: n.key,
-              type: n.type,
-              title: txt(n.title),
-              body: n.body ? txt(n.body) : undefined,
-              pictogram: n.pictogram ?? null,
-              locationId: n.room !== undefined ? room(n.room) : null,
-              links: flowLinksSchema.parse(
-                (n.links ?? []).map((l) => ({ label: txt(l.label), url: l.url })),
-              ),
-              moduleFlowId: moduleFlowId ?? null,
-              order: i,
-            },
-          });
-          nodeIds.set(n.key, node.id);
-        }
-        const node = (key: string): string => {
-          const id = nodeIds.get(key);
-          if (!id) throw new Error(`Flow "${f.key}": unknown node "${key}"`);
-          return id;
-        };
-
-        for (const [i, e] of f.edges.entries()) {
-          await tx.flowEdge.create({
-            data: {
-              hospitalId,
-              flowId: flow.id,
-              fromNodeId: node(e.from),
-              toNodeId: node(e.to),
-              label: e.label ? txt(e.label) : undefined,
-              pictogram: e.pictogram ?? null,
-              tone: e.tone ?? 'neutral',
-              order: i,
-            },
-          });
-        }
-        await tx.journeyFlow.update({
-          where: { id: flow.id },
-          data: { startNodeId: node(f.start) },
-        });
-      }
+      await createDefaultFlows(tx, hospitalId, room);
     },
     { timeout: 120_000 },
   );
@@ -334,8 +271,9 @@ export async function ensureAdminUser(
   db: PrismaClient,
   email: string,
   password: string,
+  slug: string = HOSPITAL.slug,
 ): Promise<boolean> {
-  const hospital = await db.hospital.findUniqueOrThrow({ where: { slug: HOSPITAL.slug } });
+  const hospital = await db.hospital.findUniqueOrThrow({ where: { slug } });
   const normalised = email.toLowerCase();
   const existing = await db.adminUser.findUnique({
     where: { hospitalId_email: { hospitalId: hospital.id, email: normalised } },
@@ -351,4 +289,79 @@ export async function ensureAdminUser(
     },
   });
   return true;
+}
+
+/**
+ * The default journey and its modules (ABHA creation, Scan & Share, Payment) from flows.ts.
+ * `room` maps a room number to a location id; pass a function returning null for a hospital
+ * whose rooms aren't set up yet (editors then pick places in the journey editor).
+ */
+export async function createDefaultFlows(
+  tx: Prisma.TransactionClient,
+  hospitalId: string,
+  room: (n: number) => string | null,
+): Promise<void> {
+  // Modules are listed first so module_ref nodes can point at them.
+  const flowIds = new Map<string, string>();
+  for (const f of FLOWS) {
+    const flow = await tx.journeyFlow.create({
+      data: {
+        hospitalId,
+        key: f.key,
+        kind: f.kind,
+        name: txt(f.name),
+        description: f.description ? txt(f.description) : undefined,
+        isDefault: f.isDefault ?? false,
+      },
+    });
+    flowIds.set(f.key, flow.id);
+
+    const nodeIds = new Map<string, string>();
+    for (const [i, n] of f.nodes.entries()) {
+      const moduleFlowId = n.module ? flowIds.get(n.module) : undefined;
+      if (n.module && !moduleFlowId) throw new Error(`Module "${n.module}" must be seeded first`);
+      const node = await tx.flowNode.create({
+        data: {
+          hospitalId,
+          flowId: flow.id,
+          key: n.key,
+          type: n.type,
+          title: txt(n.title),
+          body: n.body ? txt(n.body) : undefined,
+          pictogram: n.pictogram ?? null,
+          locationId: n.room !== undefined ? room(n.room) : null,
+          links: flowLinksSchema.parse(
+            (n.links ?? []).map((l) => ({ label: txt(l.label), url: l.url })),
+          ),
+          moduleFlowId: moduleFlowId ?? null,
+          order: i,
+        },
+      });
+      nodeIds.set(n.key, node.id);
+    }
+    const node = (key: string): string => {
+      const id = nodeIds.get(key);
+      if (!id) throw new Error(`Flow "${f.key}": unknown node "${key}"`);
+      return id;
+    };
+
+    for (const [i, e] of f.edges.entries()) {
+      await tx.flowEdge.create({
+        data: {
+          hospitalId,
+          flowId: flow.id,
+          fromNodeId: node(e.from),
+          toNodeId: node(e.to),
+          label: e.label ? txt(e.label) : undefined,
+          pictogram: e.pictogram ?? null,
+          tone: e.tone ?? 'neutral',
+          order: i,
+        },
+      });
+    }
+    await tx.journeyFlow.update({
+      where: { id: flow.id },
+      data: { startNodeId: node(f.start) },
+    });
+  }
 }

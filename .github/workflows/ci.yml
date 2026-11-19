@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Bundle size budget (patient app, 200 KB gzipped)
+        run: node scripts/check-bundle-size.mjs
+
+  integration:
+    name: API integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: infodesk
+          POSTGRES_PASSWORD: infodesk
+          POSTGRES_DB: infodesk_test
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U infodesk" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://infodesk:infodesk@localhost:5433/infodesk_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate -w @infodesk/api
+      - run: npm run test:integration
+
+  e2e:
+    name: Docker stack, Playwright and Lighthouse
+    runs-on: ubuntu-latest
+    needs: checks
+    env:
+      SEED_ADMIN_EMAIL: ci-admin@example.org
+      SEED_ADMIN_PASSWORD: ci-admin-password-123
+      JWT_SECRET: ci-only-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start the stack
+        run: docker compose up -d --build
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 60); do curl -fs http://localhost/api/health && exit 0; sleep 2; done
+          docker compose logs api; exit 1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Lighthouse (mobile, performance and accessibility ≥ 90)
+        run: npx --yes @lhci/cli@0.16.1 autorun
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            playwright-report
+            test-results
+            lighthouse-report
