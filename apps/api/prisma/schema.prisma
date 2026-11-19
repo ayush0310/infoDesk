@@ -1,0 +1,417 @@
+// Hospital Info Desk — database schema.
+//
+// Conventions
+// - Every table carries `hospitalId` (multi-tenant ready) plus createdAt/updatedAt.
+// - Patient-facing text is `Json` holding LocalizedText: { "hi-Latn": "..." }.
+//   Validated with Zod schemas from @infodesk/shared before writing.
+// - Media columns (logo, mapImage, photo, audio) store storage *keys* such as
+//   "floors/ground.svg"; the API turns them into URLs for the configured storage driver.
+// - Map coordinates are percentages (0–100) of the floor-plan image.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Keep in sync with LOCATION_TYPES in packages/shared/src/constants.ts (a test checks this).
+enum LocationType {
+  counter
+  room
+  opd
+  lab
+  radiology
+  pharmacy
+  billing
+  help_desk
+  lift
+  stairs
+  washroom
+  entrance
+  landmark
+  other
+}
+
+enum FlowKind {
+  journey // a top-level patient journey
+  module // a reusable sub-flow referenced by module_ref nodes (ABHA creation, Payment, …)
+}
+
+enum NodeType {
+  question
+  step
+  module_ref
+  end
+}
+
+enum EdgeTone {
+  yes
+  no
+  neutral
+}
+
+enum AdminRole {
+  super_admin
+  editor
+}
+
+model Hospital {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            Json // LocalizedText
+  logo            String? // media key
+  primaryColor    String   @default("#0b5cad")
+  contactNumbers  Json     @default("[]") // [{ label: LocalizedText, number }]
+  emergencyNumber String
+  address         Json // LocalizedText
+  mapsUrl         String?
+  opdTimings      Json? // LocalizedText
+  visitingHours   Json? // LocalizedText
+  timezone        String   @default("Asia/Kolkata")
+  defaultLang     String   @default("hi-Latn")
+  enabledModules  Json     @default("{}") // { journey: true, doctors: true, … }
+  uiStrings       Json     @default("{}") // { "home.start": LocalizedText, … }
+  supportedApps   Json     @default("{}") // { scanShare: [...], phr: [...] }
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  buildings      Building[]
+  floors         Floor[]
+  locations      Location[]
+  routes         Route[]
+  departments    Department[]
+  facilities     Facility[]
+  doctors        Doctor[]
+  schedules      DoctorSchedule[]
+  leaves         DoctorLeave[]
+  notices        Notice[]
+  flows          JourneyFlow[]
+  flowNodes      FlowNode[]
+  flowEdges      FlowEdge[]
+  adminUsers     AdminUser[]
+  auditLogs      AuditLog[]
+}
+
+model Building {
+  id         String   @id @default(cuid())
+  hospitalId String
+  name       Json // LocalizedText
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  floors   Floor[]
+
+  @@index([hospitalId])
+}
+
+model Floor {
+  id         String   @id @default(cuid())
+  hospitalId String
+  buildingId String
+  level      Int // 0 = ground, 1 = first, -1 = basement
+  label      Json // LocalizedText, e.g. "Ground floor (G)"
+  shortLabel String // e.g. "G", "1" — used in "Floor G → Lift → Floor 1"
+  mapImage   String? // media key; null until a floor plan is uploaded
+  width      Int? // image width in px (CRS.Simple bounds)
+  height     Int? // image height in px
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  hospital  Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  building  Building   @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  locations Location[]
+
+  @@index([hospitalId, level])
+}
+
+model Location {
+  id          String       @id @default(cuid())
+  hospitalId  String
+  floorId     String
+  name        Json // LocalizedText
+  description Json? // LocalizedText
+  type        LocationType
+  roomNumber  String? // as painted on the door, e.g. "22"
+  // false = staff-only (store, server room, …): kept for admins, hidden from patients
+  isPublic    Boolean      @default(true)
+  // Pin position as % of the floor plan; null until placed in the admin map editor.
+  x           Float?
+  y           Float?
+  pictogram   String
+  photo       String? // media key
+  qrSlug      String? // used by /?loc=<qrSlug> "you are here" QR codes
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  hospital        Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  floor           Floor            @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  routesFrom      Route[]          @relation("RouteFrom")
+  routesTo        Route[]          @relation("RouteTo")
+  departments     Department[]
+  facilities      Facility[]
+  doctors         Doctor[]
+  scheduleRooms   DoctorSchedule[]
+  flowNodes       FlowNode[]
+
+  @@unique([hospitalId, qrSlug])
+  @@index([hospitalId, floorId])
+  @@index([hospitalId, type])
+  @@index([hospitalId, roomNumber])
+}
+
+model Route {
+  id             String   @id @default(cuid())
+  hospitalId     String
+  fromLocationId String
+  toLocationId   String
+  // [{ floorId, points: [[x,y], …], via?: "lift"|"stairs"|"ramp" }] — validated by routeSegmentsSchema.
+  // A future PathNode/PathEdge graph can generate these without changing this table.
+  segments       Json
+  directions     Json // LocalizedText, landmark-based text directions
+  accessible     Boolean  @default(true) // true = avoids stairs
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  hospital     Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  fromLocation Location   @relation("RouteFrom", fields: [fromLocationId], references: [id], onDelete: Cascade)
+  toLocation   Location   @relation("RouteTo", fields: [toLocationId], references: [id], onDelete: Cascade)
+  flowNodes    FlowNode[]
+
+  @@index([hospitalId, fromLocationId, toLocationId])
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  hospitalId  String
+  key         String // stable slug, e.g. "pediatrics"
+  name        Json // LocalizedText
+  description Json? // LocalizedText
+  pictogram   String
+  locationId  String? // main OPD room/area
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hospital Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  doctors  Doctor[]
+
+  @@unique([hospitalId, key])
+}
+
+model Facility {
+  id          String   @id @default(cuid())
+  hospitalId  String
+  category    String // one of FACILITY_CATEGORIES in @infodesk/shared
+  name        Json // LocalizedText
+  description Json? // LocalizedText
+  timings     Json? // LocalizedText, e.g. "24 ghante khula"
+  contact     String?
+  pictogram   String
+  locationId  String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hospital Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, category])
+}
+
+model Doctor {
+  id             String   @id @default(cuid())
+  hospitalId     String
+  name           Json // LocalizedText
+  photo          String? // media key
+  specialization Json // LocalizedText
+  qualifications String?
+  departmentId   String?
+  fee            Int? // rupees, optional
+  locationId     String? // default OPD room
+  active         Boolean  @default(true)
+  order          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  hospital   Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  department Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  location   Location?        @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  schedules  DoctorSchedule[]
+  leaves     DoctorLeave[]
+
+  @@index([hospitalId, active])
+}
+
+model DoctorSchedule {
+  id         String   @id @default(cuid())
+  hospitalId String
+  doctorId   String
+  weekday    Int // ISO 1 = Monday … 7 = Sunday
+  startTime  String // "HH:mm" in hospital timezone
+  endTime    String // "HH:mm" in hospital timezone
+  locationId String? // overrides Doctor.locationId for this slot
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  hospital Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  doctor   Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, weekday])
+  @@index([doctorId])
+}
+
+model DoctorLeave {
+  id         String   @id @default(cuid())
+  hospitalId String
+  doctorId   String
+  dateFrom   DateTime @db.Date // inclusive, hospital-local calendar date
+  dateTo     DateTime @db.Date // inclusive
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  doctor   Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, dateFrom, dateTo])
+  @@index([doctorId])
+}
+
+model Notice {
+  id         String    @id @default(cuid())
+  hospitalId String
+  text       Json // LocalizedText
+  startsAt   DateTime?
+  endsAt     DateTime?
+  priority   Int       @default(0) // higher shows first
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, active])
+}
+
+/// A journey (kind = journey) or a reusable module (kind = module). Both use FlowNode/FlowEdge.
+model JourneyFlow {
+  id          String   @id @default(cuid())
+  hospitalId  String
+  key         String // stable slug used in URLs/QRs, e.g. "new-patient", "payment"
+  kind        FlowKind
+  name        Json // LocalizedText
+  description Json? // LocalizedText
+  isDefault   Boolean  @default(false) // the journey started from the home screen
+  startNodeId String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hospital      Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  startNode     FlowNode?  @relation("FlowStart", fields: [startNodeId], references: [id], onDelete: SetNull)
+  nodes         FlowNode[] @relation("FlowNodes")
+  edges         FlowEdge[]
+  referencedBy  FlowNode[] @relation("ModuleRef")
+
+  @@unique([hospitalId, key])
+}
+
+model FlowNode {
+  id           String   @id @default(cuid())
+  hospitalId   String
+  flowId       String
+  key          String // stable slug, unique within the flow; used in /journey/<flow>/<node>
+  type         NodeType
+  title        Json // LocalizedText
+  body         Json? // LocalizedText; may contain {scanShareApps}/{phrApps} placeholders
+  pictogram    String?
+  locationId   String? // "Kahan jaana hai" destination
+  routeId      String? // explicit route; otherwise picked from "you are here"
+  photo        String? // media key
+  audio        Json? // { "hi-Latn": "<media key>" } — audio is language-specific
+  links        Json     @default("[]") // [{ label: LocalizedText, url }]
+  moduleFlowId String? // for type = module_ref
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  hospital   Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  flow       JourneyFlow  @relation("FlowNodes", fields: [flowId], references: [id], onDelete: Cascade)
+  startOf    JourneyFlow? @relation("FlowStart")
+  // NoAction (checked at end of statement) so deleting a whole hospital can cascade, while
+  // deleting a module that is still referenced fails.
+  module     JourneyFlow? @relation("ModuleRef", fields: [moduleFlowId], references: [id], onDelete: NoAction)
+  location   Location?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  route      Route?       @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  edgesOut   FlowEdge[]   @relation("EdgeFrom")
+  edgesIn    FlowEdge[]   @relation("EdgeTo")
+
+  @@unique([flowId, key])
+  @@index([hospitalId])
+}
+
+model FlowEdge {
+  id         String   @id @default(cuid())
+  hospitalId String
+  flowId     String
+  fromNodeId String
+  toNodeId   String
+  label      Json? // LocalizedText answer label, e.g. "Haan"
+  pictogram  String?
+  tone       EdgeTone @default(neutral)
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  hospital Hospital    @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  flow     JourneyFlow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  fromNode FlowNode    @relation("EdgeFrom", fields: [fromNodeId], references: [id], onDelete: Cascade)
+  toNode   FlowNode    @relation("EdgeTo", fields: [toNodeId], references: [id], onDelete: Cascade)
+
+  @@index([flowId])
+  @@index([fromNodeId])
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  hospitalId   String
+  email        String
+  name         String?
+  passwordHash String
+  role         AdminRole @default(editor)
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  hospital  Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@unique([hospitalId, email])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  hospitalId String
+  userId     String?
+  action     String // create | update | delete | login | …
+  entity     String // e.g. "Doctor"
+  entityId   String?
+  diff       Json? // { before, after } — content only, never passwords
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  hospital Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  user     AdminUser? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, createdAt])
+  @@index([hospitalId, entity, entityId])
+}

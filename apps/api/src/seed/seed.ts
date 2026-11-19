@@ -1,0 +1,248 @@
+import {
+  flowLinksSchema,
+  hi,
+  localizedTextSchema,
+  zonedToday,
+  type LocalizedText,
+} from '@infodesk/shared';
+import type { PrismaClient } from '../generated/prisma/client.js';
+import { FLOWS } from './data/flows.js';
+import { BUILDING_NAME, FLOORS, HOSPITAL, NOTICES } from './data/hospital.js';
+import { DEPARTMENTS, FACILITIES, ROOMS, roomKey } from './data/rooms.js';
+import { SAMPLE_DOCTORS } from './data/sample-doctors.js';
+
+export interface SeedOptions {
+  /** Delete and recreate the hospital if it already exists. */
+  reset?: boolean;
+  /** Also create placeholder "Sample Doctor" entries (development/tests only — never production). */
+  sampleDoctors?: boolean;
+  /** Clock for "today" (sample leave dates). */
+  now?: Date;
+}
+
+export type SeedResult = 'created' | 'skipped';
+
+/** Validated LocalizedText in the default language. */
+function txt(s: string): LocalizedText {
+  return localizedTextSchema.parse(hi(s));
+}
+
+function addDays(dateKey: string, days: number): Date {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+
+export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Promise<SeedResult> {
+  const existing = await db.hospital.findUnique({ where: { slug: HOSPITAL.slug } });
+  if (existing && !opts.reset) return 'skipped';
+  const now = opts.now ?? new Date();
+
+  await db.$transaction(
+    async (tx) => {
+      if (existing) await tx.hospital.delete({ where: { id: existing.id } });
+
+      const hospital = await tx.hospital.create({
+        data: {
+          slug: HOSPITAL.slug,
+          name: txt(HOSPITAL.name),
+          primaryColor: HOSPITAL.primaryColor,
+          emergencyNumber: HOSPITAL.emergencyNumber,
+          contactNumbers: HOSPITAL.contactNumbers.map((c) => ({
+            label: txt(c.label),
+            number: c.number,
+          })),
+          address: txt(HOSPITAL.address),
+          mapsUrl: HOSPITAL.mapsUrl,
+          opdTimings: HOSPITAL.opdTimings ? txt(HOSPITAL.opdTimings) : undefined,
+          visitingHours: HOSPITAL.visitingHours ? txt(HOSPITAL.visitingHours) : undefined,
+          timezone: HOSPITAL.timezone,
+          enabledModules: HOSPITAL.enabledModules,
+          supportedApps: HOSPITAL.supportedApps,
+          uiStrings: {},
+        },
+      });
+      const hospitalId = hospital.id;
+
+      const building = await tx.building.create({
+        data: { hospitalId, name: txt(BUILDING_NAME) },
+      });
+
+      const floorIds = new Map<string, string>();
+      for (const f of FLOORS) {
+        const floor = await tx.floor.create({
+          data: {
+            hospitalId,
+            buildingId: building.id,
+            level: f.level,
+            label: txt(f.label),
+            shortLabel: f.key,
+          },
+        });
+        floorIds.set(f.key, floor.id);
+      }
+
+      // Rooms → locations (no map pins until floor plans are uploaded).
+      const locIds = new Map<string, string>();
+      for (const r of ROOMS) {
+        const loc = await tx.location.create({
+          data: {
+            hospitalId,
+            floorId: floorIds.get(r.floor)!,
+            name: txt(r.name),
+            description: r.description ? txt(r.description) : undefined,
+            type: r.type,
+            roomNumber: r.number,
+            isPublic: r.isPublic,
+            pictogram: r.pictogram,
+            // Printed "you are here" QR codes only make sense for rooms patients visit.
+            qrSlug: r.isPublic ? roomKey(r.number) : null,
+          },
+        });
+        locIds.set(roomKey(r.number), loc.id);
+      }
+      const room = (n: number): string => {
+        const id = locIds.get(roomKey(n));
+        if (!id) throw new Error(`Unknown room ${n}`);
+        return id;
+      };
+      const roomName = (n: number) => ROOMS.find((r) => r.number === String(n))!;
+
+      const deptIds = new Map<string, string>();
+      for (const [i, d] of DEPARTMENTS.entries()) {
+        const dept = await tx.department.create({
+          data: {
+            hospitalId,
+            key: d.key,
+            name: txt(d.name),
+            pictogram: d.pictogram,
+            locationId: room(d.room),
+            order: i,
+          },
+        });
+        deptIds.set(d.key, dept.id);
+      }
+
+      for (const [i, f] of FACILITIES.entries()) {
+        const r = roomName(f.room);
+        await tx.facility.create({
+          data: {
+            hospitalId,
+            category: f.category,
+            name: txt(f.name ?? r.name),
+            description: r.description ? txt(r.description) : undefined,
+            pictogram: r.pictogram,
+            locationId: room(f.room),
+            order: i,
+          },
+        });
+      }
+
+      for (const n of NOTICES) {
+        await tx.notice.create({ data: { hospitalId, text: txt(n.text), priority: n.priority } });
+      }
+
+      if (opts.sampleDoctors) {
+        const today = zonedToday(now, HOSPITAL.timezone);
+        for (const [i, d] of SAMPLE_DOCTORS.entries()) {
+          await tx.doctor.create({
+            data: {
+              hospitalId,
+              name: txt(d.name),
+              specialization: txt(d.specialization),
+              departmentId: deptIds.get(d.department)!,
+              locationId: room(d.room),
+              order: i,
+              schedules: {
+                create: d.weekdays.map((weekday) => ({
+                  hospitalId,
+                  weekday,
+                  startTime: d.start,
+                  endTime: d.end,
+                })),
+              },
+              leaves: d.leaveDaysFromToday
+                ? {
+                    create: {
+                      hospitalId,
+                      dateFrom: addDays(today.date, 0),
+                      dateTo: addDays(today.date, d.leaveDaysFromToday - 1),
+                      note: 'Sample leave',
+                    },
+                  }
+                : undefined,
+            },
+          });
+        }
+      }
+
+      // Flows: modules are listed first so module_ref nodes can point at them.
+      const flowIds = new Map<string, string>();
+      for (const f of FLOWS) {
+        const flow = await tx.journeyFlow.create({
+          data: {
+            hospitalId,
+            key: f.key,
+            kind: f.kind,
+            name: txt(f.name),
+            description: f.description ? txt(f.description) : undefined,
+            isDefault: f.isDefault ?? false,
+          },
+        });
+        flowIds.set(f.key, flow.id);
+
+        const nodeIds = new Map<string, string>();
+        for (const [i, n] of f.nodes.entries()) {
+          const moduleFlowId = n.module ? flowIds.get(n.module) : undefined;
+          if (n.module && !moduleFlowId)
+            throw new Error(`Module "${n.module}" must be seeded first`);
+          const node = await tx.flowNode.create({
+            data: {
+              hospitalId,
+              flowId: flow.id,
+              key: n.key,
+              type: n.type,
+              title: txt(n.title),
+              body: n.body ? txt(n.body) : undefined,
+              pictogram: n.pictogram ?? null,
+              locationId: n.room !== undefined ? room(n.room) : null,
+              links: flowLinksSchema.parse(
+                (n.links ?? []).map((l) => ({ label: txt(l.label), url: l.url })),
+              ),
+              moduleFlowId: moduleFlowId ?? null,
+              order: i,
+            },
+          });
+          nodeIds.set(n.key, node.id);
+        }
+        const node = (key: string): string => {
+          const id = nodeIds.get(key);
+          if (!id) throw new Error(`Flow "${f.key}": unknown node "${key}"`);
+          return id;
+        };
+
+        for (const [i, e] of f.edges.entries()) {
+          await tx.flowEdge.create({
+            data: {
+              hospitalId,
+              flowId: flow.id,
+              fromNodeId: node(e.from),
+              toNodeId: node(e.to),
+              label: e.label ? txt(e.label) : undefined,
+              pictogram: e.pictogram ?? null,
+              tone: e.tone ?? 'neutral',
+              order: i,
+            },
+          });
+        }
+        await tx.journeyFlow.update({
+          where: { id: flow.id },
+          data: { startNodeId: node(f.start) },
+        });
+      }
+    },
+    { timeout: 120_000 },
+  );
+
+  return 'created';
+}

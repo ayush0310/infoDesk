@@ -1,0 +1,10 @@
+dist
+dev-dist
+node_modules
+**/generated
+media
+package-lock.json
+playwright-report
+test-results
+*.svg
+**/migrations/**/*.sql

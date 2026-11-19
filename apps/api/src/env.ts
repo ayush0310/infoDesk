@@ -1,0 +1,30 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+/** apps/api/src (or apps/api/dist) → repo root */
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3001),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().default('postgresql://infodesk:infodesk@localhost:5432/infodesk'),
+  /** Which hospital this deployment serves. */
+  HOSPITAL_SLUG: z.string().min(1).default('sadar-ramgarh'),
+  /** Comma-separated extra origins allowed by CORS. Empty = same-origin only (the default setup). */
+  CORS_ORIGINS: z.string().default(''),
+  /** Express "trust proxy" setting; nginx sits in front in Docker. */
+  TRUST_PROXY: z.string().default('loopback, linklocal, uniquelocal'),
+  /** Requests per minute per IP on public endpoints. Many patients share one hospital Wi-Fi IP. */
+  PUBLIC_RATE_LIMIT: z.coerce.number().int().positive().default(600),
+  MEDIA_DRIVER: z.enum(['local', 's3']).default('local'),
+  MEDIA_DIR: z.string().default(path.join(repoRoot, 'media')),
+  /** Public URL prefix for media, e.g. "/media" (local) or "https://cdn.example.org" (S3/R2). */
+  MEDIA_PUBLIC_URL: z.string().default('/media'),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export const env: Env = schema.parse(process.env);
+export const REPO_ROOT = repoRoot;

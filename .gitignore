@@ -1,0 +1,34 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Node / build output
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# Prisma generated client
+apps/api/src/generated/
+
+# Uploaded media (local storage driver)
+media/
+
+# Test output
+playwright-report/
+test-results/
+coverage/

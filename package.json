@@ -1,0 +1,41 @@
+{
+  "name": "infodesk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hospital patient info desk: QR-launched, informational, pictographic wayfinding and journey guide.",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/patient",
+    "apps/admin"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w @infodesk/shared",
+    "dev": "concurrently -n api,patient,admin -c blue,green,magenta \"npm:dev -w @infodesk/api\" \"npm:dev -w @infodesk/patient\" \"npm:dev -w @infodesk/admin\"",
+    "build": "npm run build -w @infodesk/shared && npm run build -w @infodesk/api && npm run build -w @infodesk/patient && npm run build -w @infodesk/admin",
+    "typecheck": "npm run build -w @infodesk/shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "test:integration": "npm run test:integration -w @infodesk/api",
+    "db:migrate": "npm run db:migrate -w @infodesk/api",
+    "db:deploy": "npm run db:deploy -w @infodesk/api",
+    "db:seed": "npm run db:seed -w @infodesk/api",
+    "db:reset": "npm run db:reset -w @infodesk/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0"
+  }
+}
