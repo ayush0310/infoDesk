@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Admin tests log in with SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD from .env (if present).
+try {
+  process.loadEnvFile('.env');
+} catch {
+  // no .env: admin tests are skipped
+}
+
 /**
  * Smoke tests on a small Android phone viewport.
  * Runs against the Docker stack by default: `docker compose up -d` then `npm run e2e`.

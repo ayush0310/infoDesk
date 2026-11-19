@@ -27,6 +27,18 @@ const schema = z.object({
   MEDIA_DIR: z.string().default(path.join(repoRoot, 'media')),
   /** Public URL prefix for media, e.g. "/media" (local) or "https://cdn.example.org" (S3/R2). */
   MEDIA_PUBLIC_URL: z.string().default('/media'),
+  /** S3 / Cloudflare R2 (MEDIA_DRIVER=s3). For R2 set S3_ENDPOINT and S3_REGION=auto. */
+  S3_BUCKET: z.string().default(''),
+  S3_REGION: z.string().default('auto'),
+  S3_ENDPOINT: z.string().default(''),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(10),
+  /** Signs admin login cookies. If empty, a random one is used and logins reset on restart. */
+  JWT_SECRET: z.string().default(''),
+  /** Creates/updates this super_admin on seed (both must be set). */
+  SEED_ADMIN_EMAIL: z.string().default(''),
+  SEED_ADMIN_PASSWORD: z.string().default(''),
 });
 
 export type Env = z.infer<typeof schema>;

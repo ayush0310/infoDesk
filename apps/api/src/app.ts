@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import { env } from './env.js';
 import { errorHandler, notFound } from './errors.js';
 import { logger } from './logger.js';
+import { adminRouter } from './admin/router.js';
 import { publicRouter } from './routes/public/index.js';
 
 export function createApp() {
@@ -49,6 +50,8 @@ export function createApp() {
       express.static(env.MEDIA_DIR, { maxAge: '7d', fallthrough: false, index: false }),
     );
   }
+
+  app.use('/api/admin', adminRouter);
 
   app.use(
     '/api',

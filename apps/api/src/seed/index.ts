@@ -9,7 +9,7 @@ import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { logger } from '../logger.js';
 import { storage } from '../storage/index.js';
-import { seedHospital } from './seed.js';
+import { ensureAdminUser, seedHospital } from './seed.js';
 
 const reset = process.argv.includes('--reset');
 const sampleDoctors = process.argv.includes('--sample-doctors');
@@ -26,6 +26,14 @@ try {
       ? `Seeded hospital${reset ? ' (reset)' : ''}${sampleDoctors ? ' with sample doctors' : ''}.`
       : 'Hospital already exists — skipped. Use --reset to recreate it.',
   );
+  if (env.SEED_ADMIN_EMAIL && env.SEED_ADMIN_PASSWORD) {
+    const created = await ensureAdminUser(prisma, env.SEED_ADMIN_EMAIL, env.SEED_ADMIN_PASSWORD);
+    logger.info(
+      created ? `Created super admin ${env.SEED_ADMIN_EMAIL}.` : 'Super admin already exists.',
+    );
+  } else {
+    logger.warn('SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set: no admin user created.');
+  }
 } catch (err) {
   logger.error({ err }, 'Seeding failed');
   process.exitCode = 1;

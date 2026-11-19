@@ -13,7 +13,7 @@ doctors are available today.
 
 Currently seeded hospital: **Sadar Hospital, Ramgarh** (see [Seed data](#seed-data)).
 
-> **Status:** Phase 4 of 6 (maps done; admin app next). See [Roadmap](#roadmap).
+> **Status:** Phase 5 of 6 (admin app done; polish, PWA and docs next). See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -134,6 +134,26 @@ Response types live in `packages/shared/src/api-types.ts`.
 | `GET /api/routes`                                       | Pre-drawn routes (segments per floor, % points)    |
 | `GET /api/flows`                                        | Journey + modules (nodes and edges by key)         |
 
+## Admin app
+
+http://localhost/admin — log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `.env` (the seed
+creates this super admin once; change the password in **Users** afterwards).
+
+| Page              | What editors do there                                                         |
+| ----------------- | ----------------------------------------------------------------------------- |
+| Dashboard         | Who is available today, "Mark on leave today", show/hide notices              |
+| Doctors / leave   | Doctors with weekly OPD days; leave periods                                   |
+| Rooms & places    | Every room; untick "Show to patients" for staff-only rooms                    |
+| Map editor        | Upload floor plans, place/drag pins, draw routes per floor (Leaflet-Geoman)   |
+| Journey editor    | Steps, questions, answers, modules; problems are checked before saving        |
+| QR codes          | "You are here" and journey-step QR codes: PNG download or print / save as PDF |
+| Hospital settings | Name, logo, colours, phone numbers, timings, sections, app names, UI labels   |
+| Users / Audit log | Accounts and roles (super admin only); who changed what                       |
+
+Roles: **editor** = all content; **super_admin** = also hospital settings and users. Every change
+is validated with Zod on the server and written to the audit log. Admin API: `/api/admin/*`
+(httpOnly SameSite=Strict JWT cookie + `X-Requested-With: infodesk-admin` header on changes).
+
 ## Environment variables
 
 See [`.env.example`](.env.example) — every variable is documented there and has a local default.
@@ -176,7 +196,7 @@ docker compose exec -T postgres pg_restore -U infodesk -d infodesk --clean < bac
 2. ✅ Public API + patient app: home, doctors, facilities, notices
 3. ✅ Journey engine + journey player
 4. ✅ Maps: floors, pins, routes, "You are here" QR deep links
-5. Admin app: auth, CRUD, flow editor, map editor, QR generator, audit log
+5. ✅ Admin app: auth, CRUD, flow editor, map editor, QR generator, audit log
 6. PWA/offline, performance and accessibility pass, docs, CI
 
 ## Troubleshooting

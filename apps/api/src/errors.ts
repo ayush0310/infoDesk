@@ -27,6 +27,25 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
     return;
   }
+  // Database constraint errors (Prisma codes) → clear 409 messages for the admin.
+  const code = (err as { code?: unknown }).code;
+  if (code === 'P2002') {
+    res.status(409).json({ error: { code: 'duplicate', message: 'This value is already used' } });
+    return;
+  }
+  if (code === 'P2003') {
+    res.status(409).json({
+      error: {
+        code: 'in_use',
+        message: 'It is still used somewhere else; remove those links first',
+      },
+    });
+    return;
+  }
+  if (code === 'LIMIT_FILE_SIZE') {
+    res.status(413).json({ error: { code: 'too_large', message: 'The file is too large' } });
+    return;
+  }
   // Errors from Express middleware (static files, JSON body parser) carry a 4xx status.
   const status = (err as { status?: unknown }).status;
   if (typeof status === 'number' && status >= 400 && status < 500) {

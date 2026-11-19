@@ -7,6 +7,8 @@ const API = process.env.API_URL ?? 'http://localhost:3001';
 export default defineConfig({
   base: '/admin/',
   plugins: [react(), tailwindcss()],
+  // Staff use the admin on desktop; one bundle keeps it simple.
+  build: { chunkSizeWarningLimit: 1000 },
   server: {
     port: 5174,
     strictPort: true,

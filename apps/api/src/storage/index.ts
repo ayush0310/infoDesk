@@ -1,3 +1,4 @@
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../env.js';
@@ -48,14 +49,41 @@ export class LocalDiskStorage implements Storage {
   }
 }
 
-function createStorage(): Storage {
-  switch (env.MEDIA_DRIVER) {
-    case 'local':
-      return new LocalDiskStorage(env.MEDIA_DIR, env.MEDIA_PUBLIC_URL);
-    case 's3':
-      // Implemented in phase 5 together with admin uploads.
-      throw new Error('MEDIA_DRIVER=s3 is not implemented yet');
+/** S3 or any S3-compatible store (Cloudflare R2, MinIO). MEDIA_PUBLIC_URL is the bucket's public URL. */
+export class S3Storage implements Storage {
+  private readonly client = new S3Client({
+    region: env.S3_REGION,
+    ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT } : {}),
+    credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY },
+  });
+
+  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+    assertSafeKey(key);
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: env.S3_BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=604800',
+      }),
+    );
   }
+
+  async delete(key: string): Promise<void> {
+    assertSafeKey(key);
+    await this.client.send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
+  }
+
+  url(key: string): string {
+    return joinUrl(env.MEDIA_PUBLIC_URL, key);
+  }
+}
+
+function createStorage(): Storage {
+  return env.MEDIA_DRIVER === 's3'
+    ? new S3Storage()
+    : new LocalDiskStorage(env.MEDIA_DIR, env.MEDIA_PUBLIC_URL);
 }
 
 export const storage: Storage = createStorage();

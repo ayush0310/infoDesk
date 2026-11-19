@@ -146,3 +146,51 @@ export function remainingSteps(flows: Graph[], position: Position): number {
   }
   return total;
 }
+
+/**
+ * Problems that would break the patient journey (empty list = OK). Used by the admin flow editor
+ * and enforced by the API before saving.
+ */
+export function validateFlows(flows: Graph[]): string[] {
+  const problems: string[] = [];
+  for (const flow of flows) {
+    const keys = new Set(flow.nodes.map((n) => n.key));
+    const where = (key: string) => `"${flow.key}" → "${key}"`;
+    if (keys.size !== flow.nodes.length)
+      problems.push(`Flow "${flow.key}" has duplicate node keys`);
+    if (!keys.has(flow.startKey)) problems.push(`Flow "${flow.key}" has no valid start node`);
+    for (const e of flow.edges) {
+      if (!keys.has(e.from) || !keys.has(e.to)) {
+        problems.push(`Flow "${flow.key}" has a link to a missing node (${e.from} → ${e.to})`);
+      }
+    }
+    for (const n of flow.nodes) {
+      const outs = flow.edges.filter((e) => e.from === n.key).length;
+      if (n.type === 'question' && outs < 2)
+        problems.push(`${where(n.key)}: a question needs at least 2 answers`);
+      if ((n.type === 'step' || n.type === 'module_ref') && outs !== 1) {
+        problems.push(`${where(n.key)}: needs exactly 1 next step (has ${outs})`);
+      }
+      if (n.type === 'end' && outs > 0)
+        problems.push(`${where(n.key)}: an end node cannot have next steps`);
+      if (n.type === 'module_ref' && !flows.some((f) => f.key === n.moduleKey)) {
+        problems.push(`${where(n.key)}: module "${n.moduleKey ?? ''}" does not exist`);
+      }
+    }
+    // Every node must be able to reach an end (no dead ends or endless loops).
+    const canEnd = new Set(flow.nodes.filter((n) => n.type === 'end').map((n) => n.key));
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const e of flow.edges) {
+        if (canEnd.has(e.to) && !canEnd.has(e.from)) {
+          canEnd.add(e.from);
+          changed = true;
+        }
+      }
+    }
+    for (const n of flow.nodes) {
+      if (!canEnd.has(n.key)) problems.push(`${where(n.key)}: can never reach an end`);
+    }
+  }
+  return problems;
+}

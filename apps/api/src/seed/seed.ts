@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { Storage } from '../storage/index.js';
+import { hashPassword } from '../admin/auth.js';
 import { FLOWS } from './data/flows.js';
 import { GROUND_PLAN, PLACES, ROOM_PINS, ROUTES } from './data/ground-floor.js';
 import { BUILDING_NAME, FLOORS, HOSPITAL, NOTICES } from './data/hospital.js';
@@ -323,4 +324,31 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
   );
 
   return 'created';
+}
+
+/**
+ * Create the first super admin if no user with this email exists yet (never changes an existing
+ * user's password — change passwords in the admin app). Returns true when a user was created.
+ */
+export async function ensureAdminUser(
+  db: PrismaClient,
+  email: string,
+  password: string,
+): Promise<boolean> {
+  const hospital = await db.hospital.findUniqueOrThrow({ where: { slug: HOSPITAL.slug } });
+  const normalised = email.toLowerCase();
+  const existing = await db.adminUser.findUnique({
+    where: { hospitalId_email: { hospitalId: hospital.id, email: normalised } },
+  });
+  if (existing) return false;
+  await db.adminUser.create({
+    data: {
+      hospitalId: hospital.id,
+      email: normalised,
+      name: 'Admin',
+      role: 'super_admin',
+      passwordHash: await hashPassword(password),
+    },
+  });
+  return true;
 }

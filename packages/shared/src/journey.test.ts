@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { advance, remainingSteps, settle, startPosition, type Graph } from './journey.js';
+import {
+  advance,
+  remainingSteps,
+  settle,
+  startPosition,
+  validateFlows,
+  type Graph,
+} from './journey.js';
 
 // main: q --yes--> pay(module_ref → payment) --> done(end)
 //         --no---> done
@@ -93,5 +100,36 @@ describe('journey engine', () => {
     const app = advance(flows, inModule, 'app1');
     expect(remainingSteps(flows, app)).toBe(3); // app1 → app2 → done
     expect(remainingSteps(flows, settle(flows, [{ flow: 'main', node: 'done' }]))).toBe(1);
+  });
+});
+
+describe('validateFlows', () => {
+  it('accepts a valid set of flows', () => {
+    expect(validateFlows(flows)).toEqual([]);
+  });
+
+  it('reports broken flows in plain English', () => {
+    const broken: Graph[] = [
+      {
+        key: 'main',
+        startKey: 'nope',
+        nodes: [
+          { key: 'q', type: 'question' },
+          { key: 's', type: 'step' },
+          { key: 'm', type: 'module_ref', moduleKey: 'missing' },
+          { key: 'end', type: 'end' },
+        ],
+        edges: [
+          { from: 'q', to: 's' },
+          { from: 's', to: 's' },
+          { from: 'm', to: 'end' },
+        ],
+      },
+    ];
+    const problems = validateFlows(broken).join('\n');
+    expect(problems).toMatch(/no valid start node/);
+    expect(problems).toMatch(/"q": a question needs at least 2 answers/);
+    expect(problems).toMatch(/module "missing" does not exist/);
+    expect(problems).toMatch(/"s": can never reach an end/);
   });
 });
