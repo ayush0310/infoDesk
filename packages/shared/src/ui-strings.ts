@@ -18,7 +18,6 @@ export const DEFAULT_UI_STRINGS = {
   'home.map': 'Naksha',
   'home.helpDesk': 'Help desk',
   'home.notices': 'Zaroori soochna',
-  comingSoon: 'Yeh jald aa raha hai',
   'doctors.title': 'Doctor',
   'doctors.availableToday': 'Aaj available',
   'doctors.all': 'Sab doctor',
@@ -51,6 +50,16 @@ export const DEFAULT_UI_STRINGS = {
   'journey.stopListening': 'Rokein',
   'journey.whereToGo': 'Kahan jaana hai',
   'journey.needHelp': 'Madad chahiye',
+  'map.title': 'Naksha',
+  'map.youAreHere': 'Aap yahan hain',
+  'map.noPlan':
+    'Is manzil ka naksha abhi nahi hai. Kamra number dekh kar jaayein ya staff se poochhein.',
+  'map.roomsOnFloor': 'Is manzil ke kamre (naksha pe nahi)',
+  'map.bigMap': 'Bada naksha dekhein',
+  'map.route': 'Raasta',
+  'map.fromEntrance': 'Mukhya darwaze se raasta',
+  'map.notOnMap':
+    'Yeh jagah abhi naksha pe nahi hai. Kamra number dekh kar jaayein ya staff se poochhein.',
 } as const;
 
 export type UiStringKey = keyof typeof DEFAULT_UI_STRINGS;

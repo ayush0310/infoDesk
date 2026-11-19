@@ -2,6 +2,7 @@ import {
   flowLinksSchema,
   hi,
   localizedTextSchema,
+  routeSegmentsSchema,
   zonedToday,
   type LocalizedText,
 } from '@infodesk/shared';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { Storage } from '../storage/index.js';
 import { FLOWS } from './data/flows.js';
+import { GROUND_PLAN, PLACES, ROOM_PINS, ROUTES } from './data/ground-floor.js';
 import { BUILDING_NAME, FLOORS, HOSPITAL, NOTICES } from './data/hospital.js';
 import { DEPARTMENTS, FACILITIES, ROOMS, roomKey } from './data/rooms.js';
 import { SAMPLE_DOCTORS } from './data/sample-doctors.js';
@@ -56,14 +58,17 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
   if (existing && !opts.reset) return 'skipped';
   const now = opts.now ?? new Date();
 
-  // Media first (outside the transaction — idempotent file writes).
-  let logoKey: string | undefined;
-  if (opts.storage && HOSPITAL.logoFile) {
-    const ext = path.extname(HOSPITAL.logoFile);
-    logoKey = `hospitals/${HOSPITAL.slug}/branding/logo${ext}`;
-    const body = await readFile(path.join(SEED_ASSETS, HOSPITAL.logoFile));
-    await opts.storage.put(logoKey, body, MEDIA_TYPES[ext] ?? 'application/octet-stream');
-  }
+  // Media first (outside the transaction — idempotent file writes). Returns the media key.
+  const upload = async (file: string, key: string): Promise<string | null> => {
+    if (!opts.storage) return null;
+    const ext = path.extname(file);
+    const body = await readFile(path.join(SEED_ASSETS, file));
+    await opts.storage.put(`${key}${ext}`, body, MEDIA_TYPES[ext] ?? 'application/octet-stream');
+    return `${key}${ext}`;
+  };
+  const base = `hospitals/${HOSPITAL.slug}`;
+  const logoKey = await upload(HOSPITAL.logoFile, `${base}/branding/logo`);
+  const groundPlanKey = await upload(GROUND_PLAN.file, `${base}/floors/ground`);
 
   await db.$transaction(
     async (tx) => {
@@ -74,7 +79,7 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
           slug: HOSPITAL.slug,
           name: txt(HOSPITAL.name),
           tagline: HOSPITAL.tagline ? txt(HOSPITAL.tagline) : undefined,
-          logo: logoKey ?? null,
+          logo: logoKey,
           primaryColor: HOSPITAL.primaryColor,
           emergencyNumber: HOSPITAL.emergencyNumber,
           contactNumbers: HOSPITAL.contactNumbers.map((c) => ({
@@ -106,14 +111,19 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
             level: f.level,
             label: txt(f.label),
             shortLabel: f.key,
+            // Only the ground floor plan has been provided so far.
+            ...(f.key === 'G' && groundPlanKey
+              ? { mapImage: groundPlanKey, width: GROUND_PLAN.width, height: GROUND_PLAN.height }
+              : {}),
           },
         });
         floorIds.set(f.key, floor.id);
       }
 
-      // Rooms → locations (no map pins until floor plans are uploaded).
+      // Rooms → locations. Pins only where the room clearly appears on a floor plan.
       const locIds = new Map<string, string>();
       for (const r of ROOMS) {
+        const pin = r.floor === 'G' ? ROOM_PINS[Number(r.number)] : undefined;
         const loc = await tx.location.create({
           data: {
             hospitalId,
@@ -124,11 +134,50 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
             roomNumber: r.number,
             isPublic: r.isPublic,
             pictogram: r.pictogram,
+            x: pin?.[0] ?? null,
+            y: pin?.[1] ?? null,
             // Printed "you are here" QR codes only make sense for rooms patients visit.
             qrSlug: r.isPublic ? roomKey(r.number) : null,
           },
         });
         locIds.set(roomKey(r.number), loc.id);
+      }
+
+      // Places from the floor plan without a room number (entrances, toilets, stairs…).
+      for (const pl of PLACES) {
+        const loc = await tx.location.create({
+          data: {
+            hospitalId,
+            floorId: floorIds.get('G')!,
+            name: txt(pl.name),
+            type: pl.type,
+            pictogram: pl.pictogram,
+            x: pl.pin[0],
+            y: pl.pin[1],
+            qrSlug: pl.key,
+          },
+        });
+        locIds.set(pl.key, loc.id);
+      }
+      const place = (end: number | string): string => {
+        const id = locIds.get(typeof end === 'number' ? roomKey(end) : end);
+        if (!id) throw new Error(`Unknown route end ${end}`);
+        return id;
+      };
+
+      for (const r of ROUTES) {
+        await tx.route.create({
+          data: {
+            hospitalId,
+            fromLocationId: place(r.from),
+            toLocationId: place(r.to),
+            segments: routeSegmentsSchema.parse([
+              { floorId: floorIds.get('G')!, points: r.points },
+            ]),
+            directions: txt(r.directions),
+            accessible: true,
+          },
+        });
       }
       const room = (n: number): string => {
         const id = locIds.get(roomKey(n));

@@ -8,6 +8,7 @@ import {
   LOCATION_TYPES,
   NODE_TYPES,
   advance,
+  routeSegmentsSchema,
   remainingSteps,
   startPosition,
   type Graph,
@@ -16,6 +17,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { AdminRole, EdgeTone, LocationType, NodeType } from '../generated/prisma/enums.js';
 import { FLOWS } from './data/flows.js';
+import { PLACES, ROOM_PINS, ROUTES } from './data/ground-floor.js';
 import { DEPARTMENTS, FACILITIES, ROOMS } from './data/rooms.js';
 import { SAMPLE_DOCTORS } from './data/sample-doctors.js';
 
@@ -194,5 +196,37 @@ describe('seeded journey through the engine', () => {
   it('shows a sensible minimum step count from the start', () => {
     // has-abha → (Scan & Share: 4) → registration → vitals → doctor → tests → medicine → finish
     expect(remainingSteps(graphs, startPosition(graphs, 'new-patient'))).toBe(11);
+  });
+});
+
+describe('ground floor map data', () => {
+  const pinOf = (end: number | string) =>
+    typeof end === 'number' ? ROOM_PINS[end] : PLACES.find((pl) => pl.key === end)?.pin;
+
+  it('pins only existing ground-floor rooms, inside the image', () => {
+    for (const [n, [x, y]] of Object.entries(ROOM_PINS)) {
+      const room = ROOMS.find((r) => r.number === n);
+      expect(room?.floor, `room ${n}`).toBe('G');
+      for (const v of [x, y]) expect(v).toBeGreaterThan(0);
+      for (const v of [x, y]) expect(v).toBeLessThan(100);
+    }
+  });
+
+  it('routes start and end exactly at their pins', () => {
+    for (const r of ROUTES) {
+      const label = `${r.from} → ${r.to}`;
+      expect(pinOf(r.from), label).toBeDefined();
+      expect(pinOf(r.to), label).toBeDefined();
+      expect(r.points[0], label).toEqual(pinOf(r.from));
+      expect(r.points.at(-1), label).toEqual(pinOf(r.to));
+      expect(routeSegmentsSchema.safeParse([{ floorId: 'G', points: r.points }]).success).toBe(
+        true,
+      );
+    }
+  });
+
+  it('has a route from the main entrance to every pinned public place in the journey', () => {
+    const fromEntrance = new Set(ROUTES.filter((r) => r.from === 'main-entrance').map((r) => r.to));
+    for (const n of [1, 22, 35, 40]) expect(fromEntrance.has(n), `room ${n}`).toBe(true);
   });
 });

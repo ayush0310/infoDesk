@@ -13,7 +13,7 @@ doctors are available today.
 
 Currently seeded hospital: **Sadar Hospital, Ramgarh** (see [Seed data](#seed-data)).
 
-> **Status:** Phase 3 of 6 (journey player done; maps next). See [Roadmap](#roadmap).
+> **Status:** Phase 4 of 6 (maps done; admin app next). See [Roadmap](#roadmap).
 
 ## Architecture
 
@@ -48,6 +48,10 @@ Key design decisions:
 - **"Available today"** = active + scheduled on today's weekday + not on leave, computed in the
   hospital's timezone (default `Asia/Kolkata`). See `packages/shared/src/availability.ts`.
 - **Map pins are optional** (`Location.x/y` nullable) so rooms can be entered before floor plans exist.
+- **Maps** use Leaflet with the floor-plan image as the base layer (`CRS.Simple`), loaded only when a
+  map is shown. Routes are pre-drawn per pair of places; the patient app picks the route from
+  "you are here" (set by a `/?loc=<qrSlug>` QR code or the last journey step), else from an
+  entrance. A graph (`PathNode`/`PathEdge`) can generate routes later without schema changes.
 - Public API responses carry weak ETags + `Cache-Control` so repeat visits cost almost no data.
 - **Pictograms** come from one mapping file, `packages/shared/src/pictograms.ts` (Health Icons,
   CC0, plus a few Material Symbols, Apache-2.0). `npm run pictograms` copies each icon to
@@ -127,6 +131,7 @@ Response types live in `packages/shared/src/api-types.ts`.
 | `GET /api/locations?floorId=&type=`                     | Public rooms/places                                |
 | `GET /api/floors`                                       | Floors (with plan image once uploaded)             |
 | `GET /api/notices`                                      | Active notices inside their date window            |
+| `GET /api/routes`                                       | Pre-drawn routes (segments per floor, % points)    |
 | `GET /api/flows`                                        | Journey + modules (nodes and edges by key)         |
 
 ## Environment variables
@@ -143,8 +148,11 @@ The most important one is `HOSPITAL_SLUG`, which selects the hospital this deplo
   sterilization, OT, …) are imported with `isPublic = false` and hidden from patients.
 - 12 departments (one per OPD room), facilities by category, the default journey and the
   ABHA creation, Scan & Share and Payment modules in Hinglish.
-- **No map pins or routes yet** — there are no floor plans. Staff upload plans and place pins in
-  the admin map editor.
+- **Ground floor map** from the hospital's plan (`docs/floor-plans/ground-floor.pdf`, rendered to
+  `apps/api/seed-assets/floors/ground.webp`). Rooms that clearly appear on the plan are pinned and
+  the main routes are drawn along its wide passages (`apps/api/src/seed/data/ground-floor.ts`) —
+  verify them on site. Rooms not on the plan (e.g. Blood Sample Collection, Room 21) have no pin.
+  The first floor has no plan yet.
 - **No doctors.** `--sample-doctors` adds clearly labelled placeholders for development and tests;
   it is refused when `NODE_ENV=production`.
 
@@ -167,7 +175,7 @@ docker compose exec -T postgres pg_restore -U infodesk -d infodesk --clean < bac
 1. ✅ Monorepo, Docker, DB schema, seed, config loading
 2. ✅ Public API + patient app: home, doctors, facilities, notices
 3. ✅ Journey engine + journey player
-4. Maps: floors, pins, routes, "You are here" QR deep links
+4. ✅ Maps: floors, pins, routes, "You are here" QR deep links
 5. Admin app: auth, CRUD, flow editor, map editor, QR generator, audit log
 6. PWA/offline, performance and accessibility pass, docs, CI
 

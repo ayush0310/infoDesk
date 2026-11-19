@@ -12,6 +12,7 @@ import {
   toFlowDto,
   toLocationDto,
   toNoticeDto,
+  toRouteDto,
   withFloor,
 } from '../../services/dto.js';
 import { getHospital, toPublicConfig } from '../../services/hospital.js';
@@ -133,4 +134,14 @@ publicRouter.get('/flows', publicCache(), async (_req, res) => {
   });
   const flowKeyById = new Map(flows.map((f) => [f.id, f.key]));
   res.json(flows.map((f) => toFlowDto(f, flowKeyById)));
+});
+
+/** Pre-drawn routes between locations (segments per floor, % coordinates). */
+publicRouter.get('/routes', publicCache(), async (_req, res) => {
+  const { id: hospitalId } = await getHospital();
+  const routes = await prisma.route.findMany({
+    where: { hospitalId, fromLocation: { isPublic: true }, toLocation: { isPublic: true } },
+    orderBy: { createdAt: 'asc' },
+  });
+  res.json(routes.map(toRouteDto));
 });

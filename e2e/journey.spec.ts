@@ -33,7 +33,7 @@ test('new patient goes through the whole journey', async ({ page }) => {
   await next(page);
 
   await expect(title(page)).toHaveText('Registration counter pe jaayein');
-  await expect(page.getByText('Kamra 1 · Ground floor (G)')).toBeVisible();
+  await expect(page.getByText('Kamra 1 · Ground floor (G)').first()).toBeVisible();
   await next(page);
   await expect(title(page)).toHaveText('Vitals jaanch karayein');
   await next(page);
@@ -49,7 +49,7 @@ test('new patient goes through the whole journey', async ({ page }) => {
   await next(page);
   await expect(title(page)).toHaveText('Kaunsa test likha hai?');
   await answer(page, 'X-ray');
-  await expect(page.getByText('Kamra 40 · Ground floor (G)')).toBeVisible();
+  await expect(page.getByText('Kamra 40 · Ground floor (G)').first()).toBeVisible();
   await next(page);
 
   // Medicines → pharmacy → done
@@ -83,4 +83,28 @@ test('a counter QR code opens the journey mid-way', async ({ page }) => {
   await expect(title(page)).toHaveText('Kya doctor ne test likha hai?');
   await answer(page, 'Nahi');
   await expect(title(page)).toHaveText('Kya doctor ne dawai likhi hai?');
+});
+
+test('"you are here" QR sets the route start for journey steps', async ({ page }) => {
+  await page.goto('/?loc=room-1'); // QR printed at Registration & Enquiry
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/journey/new-patient/test-type');
+  await answer(page, 'X-ray');
+  await expect(
+    page.getByText('Counter se nikal kar corridor mein daayein mudein.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(page.locator('.map-pin-target')).toBeVisible();
+});
+
+test('map page shows the floor plan with pins', async ({ page }) => {
+  await page.goto('/map');
+  await expect(page.getByRole('tab', { name: /Ground floor/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.locator('.leaflet-image-layer')).toBeVisible();
+  expect(await page.locator('.map-pin').count()).toBeGreaterThan(20);
+  await page.getByRole('tab', { name: /Pehli manzil/ }).click();
+  await expect(page.getByText(/naksha abhi nahi hai/)).toBeVisible();
 });

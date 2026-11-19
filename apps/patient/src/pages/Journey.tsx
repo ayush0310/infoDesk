@@ -11,11 +11,13 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { Directions } from '../components/Directions';
 import { LocationCard } from '../components/LocationCard';
 import { Pictogram } from '../components/Pictogram';
 import { ApiView } from '../components/States';
 import { useApi } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { getHereId, nearestHelpDesk, setHereId, usePlaces } from '../lib/places';
 
 /**
  * Journey player: one node per screen. Progress (a list of positions, for Back) is saved in
@@ -109,7 +111,11 @@ function Player({ flows }: { flows: FlowDto[] }) {
   const node = flow.nodes.find((n) => n.key === here.node)!;
   const edges = flow.edges.filter((e) => e.from === node.key);
 
-  const go = (to?: string) => setHistory((h) => [...h, advance(flows, position, to)]);
+  const go = (to?: string) => {
+    // Finishing a step at a place means the patient is now there: routes start from it.
+    if (node.type === 'step' && node.location) setHereId(node.location.id);
+    setHistory((h) => [...h, advance(flows, position, to)]);
+  };
   const back = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
   const restart = () => setHistory(defaultStart(flows));
 
@@ -164,7 +170,12 @@ function Player({ flows }: { flows: FlowDto[] }) {
         {node.photoUrl && (
           <img src={node.photoUrl} alt="" loading="lazy" className="w-full rounded-2xl" />
         )}
-        {node.location && <LocationCard location={node.location} title={ui('journey.whereToGo')} />}
+        {node.location && (
+          <>
+            <LocationCard location={node.location} title={ui('journey.whereToGo')} />
+            <Directions key={node.location.id} location={node.location} />
+          </>
+        )}
         {node.links.map((l) =>
           l.url.startsWith('/') ? (
             <Link key={l.url} to={l.url} className="btn-secondary w-full">
@@ -217,12 +228,7 @@ function Player({ flows }: { flows: FlowDto[] }) {
           </div>
         )}
 
-        {node.type !== 'end' && (
-          <Link to="/help" className="btn-secondary w-full">
-            <Pictogram name="help_desk" className="size-7" />
-            {ui('journey.needHelp')}
-          </Link>
-        )}
+        {node.type !== 'end' && <HelpButton />}
       </div>
     </article>
   );
@@ -288,5 +294,18 @@ function AudioButton({ node }: { node: FlowNodeDto }) {
         {playing ? ui('journey.stopListening') : ui('journey.listen')}
       </button>
     </>
+  );
+}
+
+/** "Madad chahiye": the nearest help desk on the map, or the help page if none is pinned. */
+function HelpButton() {
+  const { ui } = useConfig();
+  const { locations } = usePlaces();
+  const desk = locations && nearestHelpDesk(locations, getHereId());
+  return (
+    <Link to={desk ? `/map?loc=${desk.id}` : '/help'} className="btn-secondary w-full">
+      <Pictogram name="help_desk" className="size-7" />
+      {ui('journey.needHelp')}
+    </Link>
   );
 }

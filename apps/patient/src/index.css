@@ -32,6 +32,24 @@ body {
     mask: var(--picto) center / contain no-repeat;
   }
 
+  /* Map pins (components/FloorMap.tsx) */
+  .map-pin {
+    @apply flex size-full items-center justify-center rounded-full border-2 border-white bg-white text-brand shadow-md;
+  }
+  .map-pin .picto {
+    width: 70%;
+    height: 70%;
+  }
+  .map-zoomed-out .map-pin:not(.map-pin-target, .map-pin-here) {
+    transform: scale(0.55);
+  }
+  .map-pin-target {
+    @apply bg-brand text-on-brand ring-4 ring-amber-400;
+  }
+  .map-pin-here {
+    @apply bg-blue-700 text-white ring-4 ring-blue-300;
+  }
+
   .btn-primary {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-lg font-bold text-on-brand active:opacity-90;
   }

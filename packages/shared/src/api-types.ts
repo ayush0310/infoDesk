@@ -150,3 +150,13 @@ export interface FlowDto {
   nodes: FlowNodeDto[];
   edges: FlowEdgeDto[];
 }
+
+export interface RouteDto {
+  id: string;
+  fromId: string;
+  toId: string;
+  /** One segment per floor, points in % of that floor's plan; `via` = how you got to this floor. */
+  segments: { floorId: string; points: [number, number][]; via?: 'lift' | 'stairs' | 'ramp' }[];
+  directions: LocalizedText;
+  accessible: boolean;
+}

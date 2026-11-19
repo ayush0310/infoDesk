@@ -1,12 +1,20 @@
-import type { DoctorsResponse, FacilityDto, FlowDto, LocationDto } from '@infodesk/shared';
+import type {
+  DoctorsResponse,
+  FacilityDto,
+  FlowDto,
+  LocationDto,
+  RouteDto,
+} from '@infodesk/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
 import { setNow } from '../../clock.js';
 import { prisma } from '../../db.js';
+import { PLACES, ROUTES } from '../../seed/data/ground-floor.js';
 import { ROOMS } from '../../seed/data/rooms.js';
 import { seedHospital } from '../../seed/seed.js';
 import { invalidateHospitalCache } from '../../services/hospital.js';
+import { storage } from '../../storage/index.js';
 
 // Monday 16 Nov 2026, 10:30 IST
 const MONDAY = new Date('2026-11-16T05:00:00Z');
@@ -18,7 +26,7 @@ let hospitalId: string;
 
 describe('public API (integration)', () => {
   beforeAll(async () => {
-    await seedHospital(prisma, { reset: true, sampleDoctors: true, now: MONDAY });
+    await seedHospital(prisma, { reset: true, sampleDoctors: true, now: MONDAY, storage });
     invalidateHospitalCache();
     hospitalId = (await prisma.hospital.findUniqueOrThrow({ where: { slug: 'sadar-ramgarh' } })).id;
     setNow(() => MONDAY);
@@ -101,7 +109,7 @@ describe('public API (integration)', () => {
       const res = await request(app).get('/api/locations');
       expect(res.status).toBe(200);
       const locs = res.body as LocationDto[];
-      expect(locs).toHaveLength(ROOMS.filter((r) => r.isPublic).length);
+      expect(locs).toHaveLength(ROOMS.filter((r) => r.isPublic).length + PLACES.length);
       expect(locs.some((l) => l.name['hi-Latn'] === 'Store Room')).toBe(false);
       expect(locs.some((l) => l.name['hi-Latn'] === 'Server Room')).toBe(false);
     });
@@ -153,10 +161,12 @@ describe('public API (integration)', () => {
       expect(medicine.location.roomNumber).toBe('8');
     });
 
-    it('returns floors in level order without plans yet', async () => {
+    it('returns floors in level order with the ground floor plan', async () => {
       const res = await request(app).get('/api/floors');
       expect(res.body.map((f: { shortLabel: string }) => f.shortLabel)).toEqual(['G', '1']);
-      expect(res.body[0].mapImageUrl).toBeNull();
+      expect(res.body[0].mapImageUrl).toBe('/media/hospitals/sadar-ramgarh/floors/ground.webp');
+      expect(res.body[0].width).toBe(2400);
+      expect(res.body[1].mapImageUrl).toBeNull(); // first floor plan not provided yet
     });
   });
 
@@ -182,6 +192,17 @@ describe('public API (integration)', () => {
       } finally {
         await prisma.notice.deleteMany({ where: { id: { in: created.map((n) => n.id) } } });
       }
+    });
+  });
+
+  describe('GET /api/routes', () => {
+    it('returns the drawn routes with per-floor segments', async () => {
+      const res = await request(app).get('/api/routes');
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(ROUTES.length);
+      const [first] = res.body as RouteDto[];
+      expect(first!.segments[0]!.points.length).toBeGreaterThan(1);
+      expect(first!.directions['hi-Latn']).toBeTruthy();
     });
   });
 

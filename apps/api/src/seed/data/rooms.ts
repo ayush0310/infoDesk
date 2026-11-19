@@ -42,10 +42,10 @@ const GROUND: Row[] = [
   [
     1,
     'Reception & Billing Room',
-    'billing',
+    'help_desk',
     'registration',
     PUBLIC,
-    'Registration aur test ka paisa yahan',
+    'Registration, poochtaachh (enquiry) aur test ka paisa yahan',
   ],
   [
     2,

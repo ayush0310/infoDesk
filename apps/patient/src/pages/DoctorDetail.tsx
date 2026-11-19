@@ -1,5 +1,6 @@
 import { WEEKDAY_LABELS, formatPlace, formatSlot } from '@infodesk/shared';
 import { useParams } from 'react-router';
+import { Directions } from '../components/Directions';
 import { LocationCard } from '../components/LocationCard';
 import { PageHeader } from '../components/PageHeader';
 import { ApiView, Empty } from '../components/States';
@@ -42,6 +43,9 @@ export function DoctorDetail() {
             {room && (
               <div className="mb-5">
                 <LocationCard location={room} />
+                <div className="mt-3">
+                  <Directions location={room} />
+                </div>
               </div>
             )}
             {doctor.weeklySchedule.length > 0 && (

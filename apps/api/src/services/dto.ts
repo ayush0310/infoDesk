@@ -13,6 +13,8 @@ import type {
   LocationDto,
   LocationType,
   NoticeDto,
+  RouteDto,
+  RouteSegment,
 } from '@infodesk/shared';
 import type {
   Department,
@@ -23,6 +25,7 @@ import type {
   JourneyFlow,
   Location,
   Notice,
+  Route,
 } from '../generated/prisma/client.js';
 import { mediaUrl } from '../storage/index.js';
 
@@ -154,5 +157,16 @@ export function toFlowDto(flow: FlowWithGraph, flowKeyById: Map<string, string>)
       pictogram: e.pictogram,
       tone: e.tone,
     })),
+  };
+}
+
+export function toRouteDto(r: Route): RouteDto {
+  return {
+    id: r.id,
+    fromId: r.fromLocationId,
+    toId: r.toLocationId,
+    segments: r.segments as RouteSegment[],
+    directions: text(r.directions),
+    accessible: r.accessible,
   };
 }

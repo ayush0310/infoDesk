@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { prisma } from '../db.js';
 import { invalidateHospitalCache } from '../services/hospital.js';
+import { PLACES, ROUTES } from './data/ground-floor.js';
 import { ROOMS } from './data/rooms.js';
 import { seedHospital } from './seed.js';
 
@@ -27,11 +28,11 @@ describe('seed + config (integration)', () => {
     const h = await prisma.hospital.findUniqueOrThrow({ where: { slug: SLUG } });
     const where = { hospitalId: h.id };
     expect(await prisma.floor.count({ where })).toBe(2);
-    expect(await prisma.location.count({ where })).toBe(ROOMS.length);
+    expect(await prisma.location.count({ where })).toBe(ROOMS.length + PLACES.length);
     expect(await prisma.location.count({ where: { ...where, isPublic: false } })).toBe(
       ROOMS.filter((r) => !r.isPublic).length,
     );
-    expect(await prisma.route.count({ where })).toBe(0); // no floor plans yet
+    expect(await prisma.route.count({ where })).toBe(ROUTES.length);
     expect(await prisma.doctor.count({ where })).toBe(9);
     expect(await prisma.doctorLeave.count({ where })).toBe(1);
     expect(await prisma.journeyFlow.count({ where })).toBe(4);
@@ -40,7 +41,11 @@ describe('seed + config (integration)', () => {
       where: { ...where, roomNumber: '22' },
     });
     expect(pharmacy.name).toEqual({ 'hi-Latn': 'Pharmacy' });
-    expect(pharmacy.x).toBeNull();
+    expect(pharmacy.x).toBeGreaterThan(0); // pinned on the ground floor plan
+    const sampleCentre = await prisma.location.findFirstOrThrow({
+      where: { ...where, roomNumber: '21' },
+    });
+    expect(sampleCentre.x).toBeNull(); // not on the plan → no guessed pin
     expect(pharmacy.qrSlug).toBe('room-22');
 
     const journey = await prisma.journeyFlow.findFirstOrThrow({

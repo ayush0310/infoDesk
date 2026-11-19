@@ -1,6 +1,7 @@
 import { FACILITY_CATEGORIES, formatPlace, type FacilityDto } from '@infodesk/shared';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../components/Icon';
+import { Directions } from '../components/Directions';
 import { LocationCard } from '../components/LocationCard';
 import { PageHeader } from '../components/PageHeader';
 import { Pictogram } from '../components/Pictogram';
@@ -116,6 +117,7 @@ export function FacilityDetail() {
                 </p>
               )}
               {f.location && <LocationCard location={f.location} />}
+              {f.location && <Directions location={f.location} />}
               {f.contact && (
                 <a href={`tel:${f.contact}`} className="btn-primary w-full">
                   <Icon name="call" />
