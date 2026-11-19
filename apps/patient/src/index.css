@@ -2,7 +2,7 @@
 
 /* Brand colours are overridden at runtime from the hospital config (lib/config.tsx). */
 @theme {
-  --color-brand: #0b5cad;
+  --color-brand: #12743b;
   --color-on-brand: #ffffff;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 }

@@ -45,6 +45,7 @@ export function toPublicConfig(h: Hospital, now = new Date()): PublicConfig {
   return {
     slug: h.slug,
     name: h.name as LocalizedText,
+    tagline: (h.tagline ?? null) as LocalizedText | null,
     logoUrl: mediaUrl(h.logo),
     primaryColor: h.primaryColor,
     contactNumbers: h.contactNumbers as unknown as ContactNumber[],

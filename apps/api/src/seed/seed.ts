@@ -5,13 +5,31 @@ import {
   zonedToday,
   type LocalizedText,
 } from '@infodesk/shared';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import type { Storage } from '../storage/index.js';
 import { FLOWS } from './data/flows.js';
 import { BUILDING_NAME, FLOORS, HOSPITAL, NOTICES } from './data/hospital.js';
 import { DEPARTMENTS, FACILITIES, ROOMS, roomKey } from './data/rooms.js';
 import { SAMPLE_DOCTORS } from './data/sample-doctors.js';
 
+/** apps/api/seed-assets (same depth from src/seed and dist/seed). */
+export const SEED_ASSETS = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../seed-assets',
+);
+
+const MEDIA_TYPES: Record<string, string> = {
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+
 export interface SeedOptions {
+  /** Where to upload seed media (logo). Without it, media is skipped. */
+  storage?: Storage;
   /** Delete and recreate the hospital if it already exists. */
   reset?: boolean;
   /** Also create placeholder "Sample Doctor" entries (development/tests only — never production). */
@@ -38,6 +56,15 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
   if (existing && !opts.reset) return 'skipped';
   const now = opts.now ?? new Date();
 
+  // Media first (outside the transaction — idempotent file writes).
+  let logoKey: string | undefined;
+  if (opts.storage && HOSPITAL.logoFile) {
+    const ext = path.extname(HOSPITAL.logoFile);
+    logoKey = `hospitals/${HOSPITAL.slug}/branding/logo${ext}`;
+    const body = await readFile(path.join(SEED_ASSETS, HOSPITAL.logoFile));
+    await opts.storage.put(logoKey, body, MEDIA_TYPES[ext] ?? 'application/octet-stream');
+  }
+
   await db.$transaction(
     async (tx) => {
       if (existing) await tx.hospital.delete({ where: { id: existing.id } });
@@ -46,6 +73,8 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
         data: {
           slug: HOSPITAL.slug,
           name: txt(HOSPITAL.name),
+          tagline: HOSPITAL.tagline ? txt(HOSPITAL.tagline) : undefined,
+          logo: logoKey ?? null,
           primaryColor: HOSPITAL.primaryColor,
           emergencyNumber: HOSPITAL.emergencyNumber,
           contactNumbers: HOSPITAL.contactNumbers.map((c) => ({

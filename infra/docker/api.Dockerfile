@@ -13,6 +13,7 @@ COPY --from=build /app/packages/shared/package.json ./packages/shared/
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/apps/api/package.json /app/apps/api/prisma.config.ts ./apps/api/
 COPY --from=build /app/apps/api/prisma ./apps/api/prisma
+COPY --from=build /app/apps/api/seed-assets ./apps/api/seed-assets
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY infra/docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
 RUN chmod +x /usr/local/bin/api-entrypoint.sh && mkdir -p /app/media && chown node:node /app/media

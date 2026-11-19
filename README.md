@@ -80,6 +80,9 @@ npm run dev                       # api :3001, patient :5173, admin :5174
 The Vite dev servers proxy `/api` and `/media` to the API. `npm run dev` and Docker share the
 same local database, so sample doctors seeded for development also show up at http://localhost.
 Remove them with `npm run db:seed -- --reset`.
+Uploaded files are separate, though: `npm run dev` stores media in `./media`, Docker in the `media`
+volume. After seeding from the host, copy files into Docker with
+`docker compose cp media/hospitals api:/app/media/`.
 
 ### Scripts
 

@@ -166,6 +166,7 @@ describe('public API (integration)', () => {
       const created = await prisma.notice.createManyAndReturn({
         data: [
           { hospitalId, text: { 'hi-Latn': 'Urgent' }, priority: 99 },
+          { hospitalId, text: { 'hi-Latn': 'Normal' }, priority: 1 },
           { hospitalId, text: { 'hi-Latn': 'Inactive' }, active: false },
           { hospitalId, text: { 'hi-Latn': 'Future' }, startsAt: new Date(+MONDAY + day) },
           { hospitalId, text: { 'hi-Latn': 'Expired' }, endsAt: new Date(+MONDAY - day) },
@@ -174,8 +175,7 @@ describe('public API (integration)', () => {
       try {
         const res = await request(app).get('/api/notices');
         const texts = res.body.map((n: { text: Record<string, string> }) => n.text['hi-Latn']);
-        expect(texts[0]).toBe('Urgent');
-        expect(texts).toHaveLength(2);
+        expect(texts).toEqual(['Urgent', 'Normal']);
         expect(texts).not.toContain('Inactive');
         expect(texts).not.toContain('Future');
         expect(texts).not.toContain('Expired');
@@ -183,6 +183,11 @@ describe('public API (integration)', () => {
         await prisma.notice.deleteMany({ where: { id: { in: created.map((n) => n.id) } } });
       }
     });
+  });
+
+  it('returns 404 (not 500) for missing media files', async () => {
+    const res = await request(app).get('/media/does-not-exist.png');
+    expect(res.status).toBe(404);
   });
 
   it('sends cache headers and ETags on public content', async () => {

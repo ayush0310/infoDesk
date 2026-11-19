@@ -27,6 +27,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
     return;
   }
+  // Errors from Express middleware (static files, JSON body parser) carry a 4xx status.
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: { code: 'request', message: 'Bad request' } });
+    return;
+  }
   logger.error({ err }, 'Unhandled error');
   res.status(500).json({ error: { code: 'internal', message: 'Internal server error' } });
 };

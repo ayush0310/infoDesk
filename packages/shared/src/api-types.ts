@@ -98,6 +98,7 @@ export interface ContactNumber {
 export interface PublicConfig {
   slug: string;
   name: LocalizedText;
+  tagline: LocalizedText | null;
   logoUrl: string | null;
   primaryColor: string;
   contactNumbers: ContactNumber[];

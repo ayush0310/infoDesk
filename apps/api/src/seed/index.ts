@@ -8,6 +8,7 @@
 import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { logger } from '../logger.js';
+import { storage } from '../storage/index.js';
 import { seedHospital } from './seed.js';
 
 const reset = process.argv.includes('--reset');
@@ -19,7 +20,7 @@ if (sampleDoctors && env.NODE_ENV === 'production') {
 }
 
 try {
-  const result = await seedHospital(prisma, { reset, sampleDoctors });
+  const result = await seedHospital(prisma, { reset, sampleDoctors, storage });
   logger.info(
     result === 'created'
       ? `Seeded hospital${reset ? ' (reset)' : ''}${sampleDoctors ? ' with sample doctors' : ''}.`

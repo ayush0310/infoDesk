@@ -81,7 +81,7 @@ const GROUND: Row[] = [
     PUBLIC,
     'Khoon / peshab ka sample yahan dein',
   ],
-  [22, 'Pharmacy', 'pharmacy', 'pharmacy', PUBLIC, 'Dawai counter — dawai muft hai'],
+  [22, 'Pharmacy', 'pharmacy', 'pharmacy', PUBLIC, 'Dawai counter'],
   [23, 'Casualty Emergency Ward', 'room', 'emergency', PUBLIC],
   [24, 'Accidental Emergency Room', 'room', 'emergency', PUBLIC, 'Durghatna (accident) emergency'],
   [25, 'Emergency Reception', 'counter', 'emergency', PUBLIC],

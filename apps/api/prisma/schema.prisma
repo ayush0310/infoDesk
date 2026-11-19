@@ -64,6 +64,7 @@ model Hospital {
   id              String   @id @default(cuid())
   slug            String   @unique
   name            Json // LocalizedText
+  tagline         Json? // LocalizedText shown under the name, e.g. "Jharkhand Sarkar"
   logo            String? // media key
   primaryColor    String   @default("#0b5cad")
   contactNumbers  Json     @default("[]") // [{ label: LocalizedText, number }]

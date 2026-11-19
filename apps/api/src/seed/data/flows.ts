@@ -382,7 +382,7 @@ export const NEW_PATIENT: SeedFlow = {
       key: 'pharmacy',
       type: 'step',
       title: 'Dawai counter pe jaayein',
-      body: 'Parchi dikhayein aur dawai lein. Dawai muft hai, koi paisa nahi lagta.',
+      body: 'Doctor ki parchi dikhayein aur dawai lein.',
       pictogram: 'pharmacy',
       room: 22,
     },
