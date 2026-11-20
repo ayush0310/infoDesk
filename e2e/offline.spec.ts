@@ -12,7 +12,7 @@ test('works offline after the first visit (PWA)', async ({ page, context }) => {
 
   await context.setOffline(true);
   await page.goto('/journey/new-patient/vitals');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vitals jaanch karayein');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ab Vitals Room jaayein');
   await expect(page.getByText(/Internet nahi hai/)).toBeVisible();
 
   await page.goto('/journey/new-patient/registration');

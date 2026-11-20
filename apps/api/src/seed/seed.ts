@@ -160,6 +160,8 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
         });
         locIds.set(pl.key, loc.id);
       }
+      // Finds a location id from a room number (e.g. 1 → Registration) or a place key
+      // (e.g. 'vitals-room'). Used for routes and for journey steps' destinations.
       const place = (end: number | string): string => {
         const id = locIds.get(typeof end === 'number' ? roomKey(end) : end);
         if (!id) throw new Error(`Unknown route end ${end}`);
@@ -255,7 +257,8 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
         }
       }
 
-      await createDefaultFlows(tx, hospitalId, room);
+      // `place` (not `room`) so journey steps can point at places without a room number too.
+      await createDefaultFlows(tx, hospitalId, place);
     },
     { timeout: 120_000 },
   );
@@ -293,13 +296,13 @@ export async function ensureAdminUser(
 
 /**
  * The default journey and its modules (ABHA creation, Scan & Share, Payment) from flows.ts.
- * `room` maps a room number to a location id; pass a function returning null for a hospital
+ * `room` maps a room number or place key to a location id; pass a function returning null for a hospital
  * whose rooms aren't set up yet (editors then pick places in the journey editor).
  */
 export async function createDefaultFlows(
   tx: Prisma.TransactionClient,
   hospitalId: string,
-  room: (n: number) => string | null,
+  room: (end: number | string) => string | null,
 ): Promise<void> {
   // Modules are listed first so module_ref nodes can point at them.
   const flowIds = new Map<string, string>();

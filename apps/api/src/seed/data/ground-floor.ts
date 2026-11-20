@@ -75,6 +75,21 @@ export const PLACES: SeedPlace[] = [
     pin: p(476, 1230),
   },
   {
+    // Vitals Room (added Nov 2026): nurses check BP, weight and temperature here before the
+    // patient sees the doctor. It was made by partitioning part of the OPD waiting hall, right
+    // next to (below) the Plaster Room.
+    // - It is a "place", not a numbered room, because it has no room number yet. Once the
+    //   hospital gives it one, it can move to rooms.ts.
+    // - The floor-plan image still shows the old waiting hall, so the pin is an estimate
+    //   (middle of the strip under the Plaster Room). Verify on site; fix in the admin Map editor.
+    // - The journey's "vitals" step (flows.ts) points here using this key.
+    key: 'vitals-room',
+    name: 'Vitals Room (BP, wajan, bukhar jaanch)',
+    type: 'room',
+    pictogram: 'vitals',
+    pin: p(496, 1085),
+  },
+  {
     key: 'queue-space',
     name: 'Line lagane ki jagah (Queuing space)',
     type: 'landmark',
@@ -319,5 +334,26 @@ export const ROUTES: SeedRoute[] = [
     points: [p(1464, 1057), p(1325, 1057), EAST_PASSAGE_S, p(842, 1415), p(842, 1520)],
     directions:
       'Ultrasound se nikal kar neeche wale corridor mein jaayein. Neeche pahunch kar daayein mudein — Pharmacy baayein haath pe.',
+  },
+  // --- Vitals Room routes ---
+  // Both go up the OPD corridor (left wide passage) and turn right into the Vitals Room at the
+  // Plaster Room's level. Assumes the door faces the OPD corridor — check on site.
+  //
+  // From the main entrance: used when the patient opens the Vitals step directly (e.g. by
+  // scanning a QR code) and the app doesn't know where they are.
+  {
+    from: 'main-entrance',
+    to: 'vitals-room',
+    points: [...fromEntrance, OPD_PASSAGE_S, p(380, 1085), p(496, 1085)],
+    directions: `${ENTER} Baayein mudein, phir OPD wale corridor mein upar jaayein. Vitals Room daayein haath pe, Plaster Room ke theek neeche (waiting hall ka hissa).`,
+  },
+  // From Registration (room 1): the normal journey. After the Registration step the app treats
+  // the patient as standing at room 1, so this route is the one they see.
+  {
+    from: 1,
+    to: 'vitals-room',
+    points: [p(645, 1525), p(645, 1415), OPD_PASSAGE_S, p(380, 1085), p(496, 1085)],
+    directions:
+      'Counter se nikal kar corridor mein baayein mudein, phir OPD wale corridor mein upar jaayein. Vitals Room daayein haath pe, Plaster Room ke theek neeche (waiting hall ka hissa).',
   },
 ];

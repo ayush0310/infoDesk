@@ -140,7 +140,7 @@ as from the main entrance to every counter and OPD, and between steps of the jou
 
 - **"You are here" codes** go on walls and doors (main gate, registration, OPD corridor, …).
   Scanning one makes routes start from that place.
-- **Journey step codes** go at counters. For example, the "Kya doctor ne test likha hai?" code at
+- **Journey step codes** go at counters. For example, the "Kya doctor ne test karwane ko kaha hai?" code at
   the doctor's door opens the journey right at that question.
 
 Tick the codes you need and click **Print**. Choose "Save as PDF" to get a PDF. Print at least 6 cm

@@ -166,14 +166,19 @@ plan (`apps/api/src/seed/data/`):
   emblem includes the State Emblem of India, whose use is restricted by law: confirm the hospital
   is authorised before going live.
 - **Ground floor map** from `docs/floor-plans/ground-floor.pdf` (IT legend removed). Rooms that
-  clearly appear on the plan are pinned; 25 routes follow its wide passages with Hinglish
+  clearly appear on the plan are pinned; 27 routes follow its wide passages with Hinglish
   directions — **walk them on site and correct them in the Map editor**. Rooms not on the plan
   (e.g. Blood Sample Collection, Room 21) have no pin. The first floor has no plan yet.
+- **Vitals Room** (new, Nov 2026): partitioned off the OPD waiting hall next to the Plaster Room.
+  It is a map place without a room number, is not drawn on the plan image, and its pin is an
+  estimate. The journey's Vitals step points to it, with routes from Registration and the main
+  entrance.
 - **No doctors.** `--sample-doctors` adds clearly labelled placeholders for development and tests;
   it is refused when `NODE_ENV=production`.
 
 Still needed from the hospital (enter in the admin): first floor plan; doctor list with OPD days;
-OPD timings, visiting hours and help-desk phone number; where the vitals/nursing station, ABHA
+OPD timings, visiting hours and help-desk phone number; the Vitals Room's room number and exact
+position (and an updated plan showing it); where the ABHA
 help desk and the Scan & Share / Scan & Pay QR boards are; whether registration is really in
 Room 1; differences between the room list and the plan (separate Registration & Enquiry and Billing
 counters, a Cash Counter by the Pharmacy, Family Planning floor, rooms only on one of the two).

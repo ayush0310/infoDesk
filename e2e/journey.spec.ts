@@ -34,29 +34,33 @@ test('new patient goes through the whole journey', async ({ page }) => {
 
   await expect(title(page)).toHaveText('Registration counter pe jaayein');
   await expect(page.getByText('Kamra 1 · Ground floor (G)').first()).toBeVisible();
-  await next(page);
-  await expect(title(page)).toHaveText('Vitals jaanch karayein');
-  await next(page);
+  // Step buttons name the next stop, so click them by their text.
+  await answer(page, 'Parchi mil gayi — ab Vitals Room');
+  await expect(title(page)).toHaveText('Ab Vitals Room jaayein');
+  await expect(page.getByText(/Vitals Room \(BP/).first()).toBeVisible();
+  // The route starts at Registration (where the patient just was), not at the main entrance.
+  await expect(page.getByText(/Counter se nikal kar corridor mein baayein mudein/)).toBeVisible();
+  await answer(page, 'Vitals ho gaya — ab doctor ke paas');
   await expect(title(page)).toHaveText('Doctor se milein');
-  await next(page);
+  await answer(page, 'Doctor se mil liye — aage badhein');
 
   // Tests prescribed → Payment module (cash) → X-ray
-  await expect(title(page)).toHaveText('Kya doctor ne test likha hai?');
+  await expect(title(page)).toHaveText('Kya doctor ne test karwane ko kaha hai?');
   await answer(page, 'Haan');
   await expect(title(page)).toHaveText('Test ka paisa kaise denge?');
   await answer(page, 'Cash');
   await expect(title(page)).toHaveText('Billing counter pe cash dein');
   await next(page);
-  await expect(title(page)).toHaveText('Kaunsa test likha hai?');
+  await expect(title(page)).toHaveText('Kaunsa test karwana hai?');
   await answer(page, 'X-ray');
   await expect(page.getByText('Kamra 40 · Ground floor (G)').first()).toBeVisible();
-  await next(page);
+  await answer(page, 'Test ho gaya — aage badhein');
 
   // Medicines → pharmacy → done
-  await expect(title(page)).toHaveText('Kya doctor ne dawai likhi hai?');
+  await expect(title(page)).toHaveText('Kya doctor ne dawai di hai?');
   await answer(page, 'Haan');
   await expect(title(page)).toHaveText('Dawai counter pe jaayein');
-  await next(page);
+  await answer(page, 'Dawai mil gayi');
   await expect(title(page)).toHaveText('Aapka kaam ho gaya');
   await expect(page.getByRole('link', { name: /Help desk/ })).toBeVisible();
 });
@@ -80,9 +84,9 @@ test('Back goes to the previous screen and reload resumes', async ({ page }) => 
 
 test('a counter QR code opens the journey mid-way', async ({ page }) => {
   await page.goto('/journey/new-patient/tests');
-  await expect(title(page)).toHaveText('Kya doctor ne test likha hai?');
+  await expect(title(page)).toHaveText('Kya doctor ne test karwane ko kaha hai?');
   await answer(page, 'Nahi');
-  await expect(title(page)).toHaveText('Kya doctor ne dawai likhi hai?');
+  await expect(title(page)).toHaveText('Kya doctor ne dawai di hai?');
 });
 
 test('"you are here" QR sets the route start for journey steps', async ({ page }) => {

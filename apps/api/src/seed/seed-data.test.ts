@@ -114,7 +114,14 @@ describe('flows', () => {
           if (n.type === 'step' || n.type === 'module_ref') expect(edges.length, n.key).toBe(1);
           if (n.type === 'end') expect(edges.length, n.key).toBe(0);
           if (n.type === 'module_ref') expect(flowKeys.has(n.module ?? ''), n.key).toBe(true);
-          if (n.room !== undefined) expect(publicRooms.has(n.room), n.key).toBe(true);
+          // A step's destination is either a public room number or a known place key.
+          if (typeof n.room === 'number') expect(publicRooms.has(n.room), n.key).toBe(true);
+          if (typeof n.room === 'string') {
+            expect(
+              PLACES.some((pl) => pl.key === n.room),
+              n.key,
+            ).toBe(true);
+          }
         }
       });
 
@@ -227,6 +234,11 @@ describe('ground floor map data', () => {
 
   it('has a route from the main entrance to every pinned public place in the journey', () => {
     const fromEntrance = new Set(ROUTES.filter((r) => r.from === 'main-entrance').map((r) => r.to));
-    for (const n of [1, 22, 35, 40]) expect(fromEntrance.has(n), `room ${n}`).toBe(true);
+    for (const n of [1, 22, 35, 40, 'vitals-room']) expect(fromEntrance.has(n), `${n}`).toBe(true);
+  });
+
+  // After Registration the app shows the route starting at room 1, so this route must exist.
+  it('guides the patient from Registration to the Vitals Room', () => {
+    expect(ROUTES.some((r) => r.from === 1 && r.to === 'vitals-room')).toBe(true);
   });
 });

@@ -16,8 +16,11 @@ export interface SeedNode {
   title: string;
   body?: string;
   pictogram?: PictogramKey;
-  /** Room number (rooms.ts) — the "Kahan jaana hai" destination. Omit when the place isn't known yet. */
-  room?: number;
+  /**
+   * The "Kahan jaana hai" destination: a room number (rooms.ts) or a place key (ground-floor.ts
+   * PLACES, for rooms without a number). Omit when the place isn't known yet.
+   */
+  room?: number | string;
   links?: { label: string; url: string }[];
   /** For module_ref nodes: key of the module flow. */
   module?: string;
@@ -144,7 +147,7 @@ export const SCAN_SHARE: SeedFlow = {
       key: 'token',
       type: 'step',
       title: 'Token number dekhein',
-      body: 'App mein token number aa jaayega. Ise yaad rakhein ya screenshot le lein.',
+      body: 'App mein token number aa jaayega. Ise yaad rakhein ya screenshot le lein. Iske baad Registration counter jaana hai.',
       pictogram: 'token',
     },
     { key: 'done', type: 'end', title: 'Token mil gaya' },
@@ -175,7 +178,7 @@ export const PAYMENT: SeedFlow = {
       key: 'cash',
       type: 'step',
       title: 'Billing counter pe cash dein',
-      body: 'Doctor ki parchi dikhayein, cash dein aur chhapi hui raseed lein. Raseed test counter pe dikhani hai.',
+      body: 'Apni OPD parchi dikhayein. Doctor ne HMIS mein jo tests darj kiye hain, unka bill banega. Cash dein aur chhapi hui raseed lein. Raseed test counter pe dikhani hai.',
       pictogram: 'cash',
       room: 1,
     },
@@ -183,7 +186,7 @@ export const PAYMENT: SeedFlow = {
       key: 'upi',
       type: 'step',
       title: 'Billing counter pe UPI se dein',
-      body: 'Counter pe lage QR se UPI payment karein aur chhapi hui raseed lein. Raseed test counter pe dikhani hai.',
+      body: 'Apni OPD parchi dikhayein. Doctor ne HMIS mein jo tests darj kiye hain, unka bill banega. Counter pe lage QR se UPI payment karein aur chhapi hui raseed lein. Raseed test counter pe dikhani hai.',
       pictogram: 'upi',
       room: 1,
     },
@@ -205,7 +208,7 @@ export const PAYMENT: SeedFlow = {
       key: 'sp-pay',
       type: 'step',
       title: 'Bill dekhein, UPI se paisa dein',
-      body: 'App mein likhe gaye tests ka bill dikhega. UPI se payment karein.',
+      body: 'App mein doctor ke HMIS mein darj kiye tests ka bill dikhega. UPI se payment karein.',
       pictogram: 'upi',
     },
     {
@@ -310,34 +313,43 @@ export const NEW_PATIENT: SeedFlow = {
       module: 'scan-share',
       pictogram: 'scan_qr',
     },
+    // --- Main path: Registration → Vitals Room → Doctor ---
+    // Each step's text ends by saying where to go next, and the step's button (the label on its
+    // outgoing edge, see `edges` below) repeats it, so the patient always knows the next stop.
     {
       key: 'registration',
       type: 'step',
       title: 'Registration counter pe jaayein',
-      body: 'Apna token number dikhayein. Aapki OPD parchi ban jaayegi.',
+      body: 'Apna token number dikhayein. Aapki OPD parchi ban jaayegi. Parchi milne ke baad Vitals Room jaana hai.',
       pictogram: 'registration',
       room: 1,
     },
     {
+      // Key stays 'vitals' (not renamed) because printed QR codes and tests use
+      // /journey/new-patient/vitals.
       key: 'vitals',
       type: 'step',
-      title: 'Vitals jaanch karayein',
-      body: 'Nursing staff BP, wajan aur bukhar check karenge. Kahan hoga, Registration pe poochhein.',
+      title: 'Ab Vitals Room jaayein',
+      body: 'Apni OPD parchi dikhayein. Nursing staff BP, wajan aur bukhar check karenge. Iske baad doctor ke paas jaana hai.',
       pictogram: 'vitals',
+      room: 'vitals-room', // a place key from ground-floor.ts (the room has no number yet)
     },
     {
+      // Doctors consult digitally: tests and medicines are entered in the hospital's HMIS, not
+      // written on paper. Billing can only charge for what the doctor entered in HMIS, so the
+      // text tells the patient to make sure everything is entered there.
       key: 'doctor',
       type: 'step',
       title: 'Doctor se milein',
-      body: 'Parchi pe likhe OPD kamre ke bahar baithein. Naam ya token bulne pe andar jaayein.',
+      body: 'Parchi pe likhe OPD kamre ke bahar baithein. Naam ya token bulne pe andar jaayein. Doctor test aur dawai computer (HMIS) mein darj karte hain, kaagaz pe nahi. Jo bhi test ya dawai chahiye, doctor se HMIS mein darj karwayein — bina iske bill nahi banega.',
       pictogram: 'doctor',
       links: [{ label: 'Aaj ke doctor aur OPD kamra dekhein', url: '/doctors' }],
     },
     {
       key: 'tests',
       type: 'question',
-      title: 'Kya doctor ne test likha hai?',
-      body: 'Jaise khoon jaanch, peshab jaanch, X-ray ya Ultrasound (USG).',
+      title: 'Kya doctor ne test karwane ko kaha hai?',
+      body: 'Jaise khoon jaanch, peshab jaanch, X-ray ya Ultrasound (USG). Doctor ise HMIS mein darj karte hain.',
       pictogram: 'test_tube',
     },
     {
@@ -347,7 +359,12 @@ export const NEW_PATIENT: SeedFlow = {
       module: 'payment',
       pictogram: 'billing',
     },
-    { key: 'test-type', type: 'question', title: 'Kaunsa test likha hai?', pictogram: 'question' },
+    {
+      key: 'test-type',
+      type: 'question',
+      title: 'Kaunsa test karwana hai?',
+      pictogram: 'question',
+    },
     {
       key: 'lab',
       type: 'step',
@@ -375,14 +392,14 @@ export const NEW_PATIENT: SeedFlow = {
     {
       key: 'medicine',
       type: 'question',
-      title: 'Kya doctor ne dawai likhi hai?',
+      title: 'Kya doctor ne dawai di hai?',
       pictogram: 'medicine',
     },
     {
       key: 'pharmacy',
       type: 'step',
       title: 'Dawai counter pe jaayein',
-      body: 'Doctor ki parchi dikhayein aur dawai lein.',
+      body: 'Apni OPD parchi dikhayein. Doctor ne HMIS mein jo dawai darj ki hai, woh milegi.',
       pictogram: 'pharmacy',
       room: 22,
     },
@@ -399,9 +416,21 @@ export const NEW_PATIENT: SeedFlow = {
     { from: 'has-abha', to: 'abha', ...NO },
     { from: 'abha', to: 'scan-share' },
     { from: 'scan-share', to: 'registration' },
-    { from: 'registration', to: 'vitals' },
-    { from: 'vitals', to: 'doctor' },
-    { from: 'doctor', to: 'tests' },
+    // For a step, the edge label is the text on its big "next" button (default: "Aage badhein").
+    // These labels confirm what the patient just finished and name the next stop.
+    {
+      from: 'registration',
+      to: 'vitals',
+      label: 'Parchi mil gayi — ab Vitals Room',
+      pictogram: 'vitals',
+    },
+    {
+      from: 'vitals',
+      to: 'doctor',
+      label: 'Vitals ho gaya — ab doctor ke paas',
+      pictogram: 'doctor',
+    },
+    { from: 'doctor', to: 'tests', label: 'Doctor se mil liye — aage badhein' },
     { from: 'tests', to: 'payment', ...YES },
     { from: 'tests', to: 'medicine', ...NO },
     { from: 'payment', to: 'test-type' },
@@ -420,12 +449,12 @@ export const NEW_PATIENT: SeedFlow = {
       pictogram: 'ultrasound',
       tone: 'neutral',
     },
-    { from: 'lab', to: 'medicine' },
-    { from: 'xray', to: 'medicine' },
-    { from: 'usg', to: 'medicine' },
+    { from: 'lab', to: 'medicine', label: 'Test ho gaya — aage badhein' },
+    { from: 'xray', to: 'medicine', label: 'Test ho gaya — aage badhein' },
+    { from: 'usg', to: 'medicine', label: 'Test ho gaya — aage badhein' },
     { from: 'medicine', to: 'pharmacy', ...YES },
     { from: 'medicine', to: 'finish', ...NO },
-    { from: 'pharmacy', to: 'finish' },
+    { from: 'pharmacy', to: 'finish', label: 'Dawai mil gayi' },
   ],
 };
 
