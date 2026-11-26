@@ -178,8 +178,8 @@ plan (`apps/api/src/seed/data/`):
 
 Still needed from the hospital (enter in the admin): first floor plan; doctor list with OPD days;
 OPD timings, visiting hours and help-desk phone number; the Vitals Room's room number and exact
-position (and an updated plan showing it); where the ABHA
-help desk and the Scan & Share / Scan & Pay QR boards are; whether registration is really in
+position (and an updated plan showing it); the exact spot of the ABHA help desk (Counter No. 5 at
+the main entrance; pin estimated); where the Scan & Share / Scan & Pay QR boards are; whether registration is really in
 Room 1; differences between the room list and the plan (separate Registration & Enquiry and Billing
 counters, a Cash Counter by the Pharmacy, Family Planning floor, rooms only on one of the two).
 

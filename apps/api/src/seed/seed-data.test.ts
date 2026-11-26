@@ -234,7 +234,8 @@ describe('ground floor map data', () => {
 
   it('has a route from the main entrance to every pinned public place in the journey', () => {
     const fromEntrance = new Set(ROUTES.filter((r) => r.from === 'main-entrance').map((r) => r.to));
-    for (const n of [1, 22, 35, 40, 'vitals-room']) expect(fromEntrance.has(n), `${n}`).toBe(true);
+    for (const n of [1, 22, 35, 40, 'vitals-room', 'abha-desk'])
+      expect(fromEntrance.has(n), `${n}`).toBe(true);
   });
 
   // After Registration the app shows the route starting at room 1, so this route must exist.

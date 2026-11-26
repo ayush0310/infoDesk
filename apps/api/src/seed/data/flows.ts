@@ -52,44 +52,47 @@ export const ABHA_CREATION: SeedFlow = {
   key: 'abha-creation',
   kind: 'module',
   name: 'ABHA banana',
-  description: 'ABHA (health ID) khud banayein ya ABHA help desk se banwayein.',
+  description:
+    'ABHA (health ID) Aarogya Setu 2.0 app se khud banayein ya ABHA help desk se banwayein.',
   start: 'how',
   nodes: [
     {
       key: 'how',
       type: 'question',
       title: 'ABHA kaise banayein?',
-      body: 'ABHA aapka 14 ank ka health ID number hai. Phone se khud bana sakte hain, ya help desk madad karega.',
+      body: 'ABHA aapka 14 ank ka health ID number hai. Phone mein Aarogya Setu 2.0 app se khud bana sakte hain, ya mukhya darwaze pe Counter No. 5 (ABHA help desk) madad karega.',
       pictogram: 'abha',
     },
+    // Self-service ABHA: the hospital makes ABHA through the Aarogya Setu 2.0 app (not the ABHA
+    // website), so these steps name that app.
     {
       key: 'self-open',
       type: 'step',
-      title: 'ABHA website ya app kholein',
-      body: 'Phone mein ABHA website kholein ya ABHA app download karein.',
+      title: 'Aarogya Setu 2.0 app kholein',
+      body: 'Phone mein Aarogya Setu 2.0 app kholein. App nahi hai to Play Store se download karein.',
       pictogram: 'phone_app',
-      links: [{ label: 'ABHA website kholein', url: 'https://abha.abdm.gov.in' }],
     },
     {
       key: 'self-otp',
       type: 'step',
       title: 'Aadhaar ya mobile number daalein',
-      body: 'Aadhaar se jude mobile pe OTP aayega. OTP daalein.',
+      body: 'App mein ABHA banane ka option chunein. Aadhaar ya mobile number daalein; Aadhaar se jude mobile pe OTP aayega. OTP daalein.',
       pictogram: 'phone_app',
     },
     {
       key: 'self-create',
       type: 'step',
       title: 'ABHA address banayein',
-      body: 'Apna ABHA address chunein (jaise naam@abdm). ABHA card download kar lein.',
+      body: 'Apna ABHA address chunein (jaise naam@abdm). App se ABHA card download kar lein.',
       pictogram: 'abha',
     },
     {
       key: 'desk',
       type: 'step',
       title: 'ABHA help desk jaayein',
-      body: 'Aadhaar card aur mobile phone saath rakhein. Staff aapka ABHA bana denge. Help desk kahan hai, staff se poochhein.',
+      body: 'Mukhya darwaze pe Counter No. 5 pe jaayein. Aadhaar card aur mobile phone saath rakhein. Staff aapka ABHA bana denge.',
       pictogram: 'help_desk',
+      room: 'abha-desk', // place key from ground-floor.ts: Counter No. 5 at the main entrance
     },
     { key: 'done', type: 'end', title: 'ABHA taiyaar hai' },
   ],
@@ -97,7 +100,7 @@ export const ABHA_CREATION: SeedFlow = {
     {
       from: 'how',
       to: 'self-open',
-      label: 'Khud banayein (phone se)',
+      label: 'Khud banayein (Aarogya Setu 2.0 app se)',
       pictogram: 'phone_app',
       tone: 'neutral',
     },

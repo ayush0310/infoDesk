@@ -90,6 +90,19 @@ export const PLACES: SeedPlace[] = [
     pin: p(496, 1085),
   },
   {
+    // ABHA help desk: Counter No. 5, at the main entrance (told by the hospital, Nov 2026).
+    // - Type 'counter', not 'help_desk', so the general "Madad chahiye" button doesn't send
+    //   every patient here; this counter is only for making ABHA.
+    // - Pin is an estimate (just inside the portico, on the wide verandah), because the plan
+    //   doesn't show the counter. Verify on site; fix in the admin Map editor.
+    // - The ABHA module's "desk" step (flows.ts) points here using this key.
+    key: 'abha-desk',
+    name: 'ABHA help desk (Counter No. 5)',
+    type: 'counter',
+    pictogram: 'abha',
+    pin: p(840, 1640),
+  },
+  {
     key: 'queue-space',
     name: 'Line lagane ki jagah (Queuing space)',
     type: 'landmark',
@@ -334,6 +347,15 @@ export const ROUTES: SeedRoute[] = [
     points: [p(1464, 1057), p(1325, 1057), EAST_PASSAGE_S, p(842, 1415), p(842, 1520)],
     directions:
       'Ultrasound se nikal kar neeche wale corridor mein jaayein. Neeche pahunch kar daayein mudein — Pharmacy baayein haath pe.',
+  },
+  // --- ABHA help desk route ---
+  // A few steps from the main door, so the route is short: from the portico onto the verandah.
+  {
+    from: 'main-entrance',
+    to: 'abha-desk',
+    points: [PORTICO, p(840, 1640)],
+    directions:
+      'Mukhya darwaze (Portico) pe hi, andar aate hi Counter No. 5 — ABHA help desk. Board dekhein ya staff se poochhein.',
   },
   // --- Vitals Room routes ---
   // Both go up the OPD corridor (left wide passage) and turn right into the Vitals Room at the
