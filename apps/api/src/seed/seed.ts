@@ -55,11 +55,12 @@ function addDays(dateKey: string, days: number): Date {
 }
 
 export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Promise<SeedResult> {
-  const existing = await db.hospital.findUnique({ where: { slug: HOSPITAL.slug } });
-  if (existing && !opts.reset) return 'skipped';
   const now = opts.now ?? new Date();
 
   // Media first (outside the transaction — idempotent file writes). Returns the media key.
+  // Written even when the hospital already exists, so hosts that wipe the disk on restart (free
+  // hosting tiers) get the logo and floor plan back. Safe: these keys are fixed, while admin
+  // uploads always get new random keys, so this never overwrites an admin's file.
   const upload = async (file: string, key: string): Promise<string | null> => {
     if (!opts.storage) return null;
     const ext = path.extname(file);
@@ -70,6 +71,9 @@ export async function seedHospital(db: PrismaClient, opts: SeedOptions = {}): Pr
   const base = `hospitals/${HOSPITAL.slug}`;
   const logoKey = await upload(HOSPITAL.logoFile, `${base}/branding/logo`);
   const groundPlanKey = await upload(GROUND_PLAN.file, `${base}/floors/ground`);
+
+  const existing = await db.hospital.findUnique({ where: { slug: HOSPITAL.slug } });
+  if (existing && !opts.reset) return 'skipped';
 
   await db.$transaction(
     async (tx) => {

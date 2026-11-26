@@ -224,7 +224,8 @@ required on changes, Zod validation, audit log on every write, login rate limit.
 
 ## Deploying
 
-Any Linux server with Docker (2 GB RAM is plenty) and a domain pointing at it:
+Any Linux server with Docker (2 GB RAM is plenty) and a domain pointing at it. For a free
+proof of concept on Oracle Cloud, follow [docs/deploy-oracle-free.md](docs/deploy-oracle-free.md).
 
 ```bash
 git clone <this repo> infodesk && cd infodesk
@@ -266,17 +267,17 @@ version on their next visit (the service worker updates itself).
 Hosts that build a Node app from the repo and run `npm start` (no nginx, one process) also work.
 The API then serves the patient app at `/` and the admin at `/admin` itself.
 
-- **Build command:** `npm run build`. It needs devDependencies (TypeScript, Vite), so don't skip
-  them during install.
+- **Build command:** `npm ci --include=dev && npm run build`. The build needs devDependencies
+  (TypeScript, Vite), which `npm ci` would skip when `NODE_ENV=production` is set.
 - **Start command:** `npm start`. It applies migrations, seeds the hospital if it doesn't exist
   yet, then starts the server on the `PORT` the host gives.
 - **Database:** create a PostgreSQL database on the host and set `DATABASE_URL`.
 - **Environment:** set `NODE_ENV=production`, `JWT_SECRET`, `SEED_ADMIN_EMAIL`,
   `SEED_ADMIN_PASSWORD` and `HOSPITAL_SLUG`.
-- **Media:** these hosts usually wipe the disk on every deploy, which would lose floor plans and
-  uploads. Before the first start, either set `MEDIA_DRIVER=s3` with the `S3_*` settings and
-  `MEDIA_PUBLIC_URL` (see `.env.example`), or attach a persistent disk and point `MEDIA_DIR` at
-  it. The seed copies the floor plans only on the first start.
+- **Media:** these hosts usually wipe the disk on every deploy or restart. Every start restores
+  the seeded logo and ground floor plan, but files uploaded in the admin would be lost. To keep
+  uploads, set `MEDIA_DRIVER=s3` with the `S3_*` settings and `MEDIA_PUBLIC_URL` (see
+  `.env.example`), or attach a persistent disk and point `MEDIA_DIR` at it.
 
 ## Backups and restore
 
