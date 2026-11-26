@@ -24,7 +24,8 @@ and [docs/floor-plans.md](docs/floor-plans.md).
 - [Environment variables](#environment-variables)
 - [Seed data](#seed-data)
 - [Public API](#public-api) · [Admin app](#admin-app)
-- [Deploying](#deploying) · [HTTPS](#https) · [Updating](#updating)
+- [Deploying](#deploying) · [HTTPS](#https) · [Updating](#updating) ·
+  [Node hosting service](#on-a-node-hosting-service-one-service-no-docker)
 - [Backups and restore](#backups-and-restore)
 - [Adding a new hospital](#adding-a-new-hospital)
 - [Quality checks and CI](#quality-checks-and-ci)
@@ -259,6 +260,23 @@ docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
 
 Migrations run automatically when the API container starts. Patients' phones pick up the new app
 version on their next visit (the service worker updates itself).
+
+### On a Node hosting service (one service, no Docker)
+
+Hosts that build a Node app from the repo and run `npm start` (no nginx, one process) also work.
+The API then serves the patient app at `/` and the admin at `/admin` itself.
+
+- **Build command:** `npm run build`. It needs devDependencies (TypeScript, Vite), so don't skip
+  them during install.
+- **Start command:** `npm start`. It applies migrations, seeds the hospital if it doesn't exist
+  yet, then starts the server on the `PORT` the host gives.
+- **Database:** create a PostgreSQL database on the host and set `DATABASE_URL`.
+- **Environment:** set `NODE_ENV=production`, `JWT_SECRET`, `SEED_ADMIN_EMAIL`,
+  `SEED_ADMIN_PASSWORD` and `HOSPITAL_SLUG`.
+- **Media:** these hosts usually wipe the disk on every deploy, which would lose floor plans and
+  uploads. Before the first start, either set `MEDIA_DRIVER=s3` with the `S3_*` settings and
+  `MEDIA_PUBLIC_URL` (see `.env.example`), or attach a persistent disk and point `MEDIA_DIR` at
+  it. The seed copies the floor plans only on the first start.
 
 ## Backups and restore
 

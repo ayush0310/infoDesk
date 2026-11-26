@@ -8,6 +8,7 @@
     "dev": "node --watch --conditions=development --import tsx src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
+    "start:prod": "sh ../../infra/docker/api-entrypoint.sh",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

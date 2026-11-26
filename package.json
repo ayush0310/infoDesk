@@ -17,6 +17,7 @@
     "postinstall": "npm run build -w @infodesk/shared",
     "dev": "concurrently -n api,patient,admin -c blue,green,magenta \"npm:dev -w @infodesk/api\" \"npm:dev -w @infodesk/patient\" \"npm:dev -w @infodesk/admin\"",
     "build": "npm run build -w @infodesk/shared && npm run build -w @infodesk/api && npm run build -w @infodesk/patient && npm run build -w @infodesk/admin",
+    "start": "npm run start:prod -w @infodesk/api",
     "typecheck": "npm run build -w @infodesk/shared && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",

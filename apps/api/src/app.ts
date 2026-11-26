@@ -8,6 +8,7 @@ import { errorHandler, notFound } from './errors.js';
 import { logger } from './logger.js';
 import { adminRouter } from './admin/router.js';
 import { publicRouter } from './routes/public/index.js';
+import { serveWebApps } from './web.js';
 
 export function createApp() {
   const app = express();
@@ -26,6 +27,8 @@ export function createApp() {
       },
     }),
   );
+  // Before helmet: the web apps get the same headers as under nginx, not the API's strict CSP.
+  serveWebApps(app);
   app.use(helmet());
 
   const allowedOrigins = env.CORS_ORIGINS.split(',')
